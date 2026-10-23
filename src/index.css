@@ -3059,14 +3059,38 @@ hr {
   gap: 6px;
   flex-wrap: wrap;
 }
-select.seo-social-add-select {
-  font-size: 0.78rem;
-  padding: 6px 8px;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  background: #fff !important;
-  color: #111827 !important;
+/* David 2026-10-23: switched this select's own color/background to the
+   shared .sb-input-light recipe (same one the "Social share image" select
+   above already uses) instead of the one-off rule this used to be, so this
+   row and that one are consistent. sb-input-light's own `width: 100%
+   !important` would stretch to fill the flex row though, so flex-sizing
+   stays overridden here, plus the extra left padding/wrap below for the
+   platform icon. */
+.seo-social-select-wrap {
+  position: relative;
   flex-shrink: 0;
+}
+.seo-social-select-icon {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6b7280;
+  pointer-events: none;
+}
+select.seo-social-add-select {
+  width: 128px !important;
+  font-size: 0.78rem !important;
+  padding: 6px 8px 6px 28px !important;
+  border-radius: 6px !important;
+}
+/* Belt-and-suspenders for the OPEN dropdown's option list, same reasoning
+   as .booking-modal-select option above: color-scheme:light (set by
+   sb-input-light) usually fixes the native popup, but some engines only
+   honor an explicit background/color on <option> itself. */
+.seo-social-add-select option {
+  background-color: #fff !important;
+  color: #111827 !important;
 }
 input.seo-social-add-input {
   flex: 1 1 140px;

@@ -1,9 +1,23 @@
 import React, { useState } from 'react';
-import { Instagram, Facebook, Youtube, Twitter, Check, X } from 'lucide-react';
+import { Instagram, Youtube, Twitter, Check, X } from 'lucide-react';
+
+// David 2026-10-23: lucide-react dropped brand/logo icons a while back and
+// never carried TikTok, so there's no ready-made outline glyph to import --
+// drawn here in the same stroke style (24x24, stroke=currentColor,
+// round caps) as the other platform icons so it doesn't look out of place
+// next to them, rather than a literal trace of TikTok's own logo.
+function TiktokIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M9 18a4 4 0 1 0 4-4V3" />
+      <path d="M13 7a5 5 0 0 0 5 5" />
+    </svg>
+  );
+}
 
 export interface SocialLinks {
   instagram?: string;
-  facebook?: string;
+  tiktok?: string;
   twitter?: string;
   youtube?: string;
 }
@@ -25,10 +39,12 @@ export interface SeoFields {
   social_links: SocialLinks;
 }
 
-const SOCIAL_PLATFORMS: { key: keyof SocialLinks; label: string; icon: typeof Instagram; placeholder: string }[] = [
+// David 2026-10-23: "The social networks should be Instagram, Tiktok, X,
+// Youtube. in that order."
+const SOCIAL_PLATFORMS: { key: keyof SocialLinks; label: string; icon: React.ComponentType<{ className?: string }>; placeholder: string }[] = [
   { key: 'instagram', label: 'Instagram', icon: Instagram, placeholder: 'instagram.com/...' },
-  { key: 'facebook', label: 'Facebook', icon: Facebook, placeholder: 'facebook.com/...' },
-  { key: 'twitter', label: 'X / Twitter', icon: Twitter, placeholder: 'x.com/...' },
+  { key: 'tiktok', label: 'TikTok', icon: TiktokIcon, placeholder: 'tiktok.com/@...' },
+  { key: 'twitter', label: 'X', icon: Twitter, placeholder: 'x.com/...' },
   { key: 'youtube', label: 'YouTube', icon: Youtube, placeholder: 'youtube.com/...' },
 ];
 
@@ -57,6 +73,7 @@ export function SeoSection({ fields, onChange, images, isEditing }: {
   const [newPlatform, setNewPlatform] = useState<keyof SocialLinks>('instagram');
   const [newValue, setNewValue] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
+  const SelectedPlatformIcon = SOCIAL_PLATFORMS.find(p => p.key === newPlatform)?.icon || Instagram;
 
   const handleAddSocial = () => {
     const trimmed = newValue.trim();
@@ -330,14 +347,26 @@ export function SeoSection({ fields, onChange, images, isEditing }: {
         )}
 
         <div className="seo-social-add-row">
-          <select
-            value={newPlatform}
-            onChange={e => { setNewPlatform(e.target.value as keyof SocialLinks); setAddError(null); }}
-            className="seo-social-add-select"
-            aria-label="Social network"
-          >
-            {SOCIAL_PLATFORMS.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
-          </select>
+          {/* David 2026-10-23: "Make this dropdown white with dark text like
+              the other dropdowns. Use classes so results are consistent." --
+              reuse sb-input-light (the same class the "Social share image"
+              select above already uses) instead of the one-off dark select
+              styling this row had. "Use icon outlines in the box" -- the
+              native <option> list can't carry its own icons in any browser,
+              so the dropdown's text-only list stays as-is (which David said
+              was fine); the closed box itself gets the selected platform's
+              icon via an absolutely-positioned overlay. */}
+          <div className="seo-social-select-wrap">
+            <SelectedPlatformIcon className="seo-social-select-icon h-4 w-4" />
+            <select
+              value={newPlatform}
+              onChange={e => { setNewPlatform(e.target.value as keyof SocialLinks); setAddError(null); }}
+              className="sb-input-light seo-social-add-select"
+              aria-label="Social network"
+            >
+              {SOCIAL_PLATFORMS.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </div>
           <input
             type="text"
             value={newValue}
