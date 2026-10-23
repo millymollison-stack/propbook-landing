@@ -1097,6 +1097,26 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [nextBooking, setNextBooking] = useState<NextBooking | null>(null);
+  // David 2026-10-23: the expanded bookings list under the hero callout was
+  // just whatever order Supabase returned (newest-created first), so a
+  // request needing approve/deny could sit buried under old approved
+  // bookings. Sort it the same way the hero card itself picks its one
+  // "featured" booking: pending (needs a decision) first, then upcoming
+  // approved stays ordered by check-in date so it's obvious what's coming
+  // up next, with everything else (past/denied/cancelled) last.
+  const sortedBookings = useMemo(() => {
+    const now = new Date();
+    const priority = (b: typeof bookings[number]) => {
+      if (b.status === 'pending') return 0;
+      if (b.status === 'approved' && new Date(b.start_date) >= now) return 1;
+      return 2;
+    };
+    return [...bookings].sort((a, b) => {
+      const pa = priority(a), pb = priority(b);
+      if (pa !== pb) return pa - pb;
+      return new Date(a.start_date).getTime() - new Date(b.start_date).getTime();
+    });
+  }, [bookings]);
   const [imageCount, setImageCount] = useState(0);
   const [property, setProperty] = useState<Property | null>(null);
   // Direct property data — set immediately in loadData query, bypasses broken setProperty chain
@@ -1335,7 +1355,8 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
             console.log('[AdminSidebar DEBUG] valid bookings count:', valid.length);
             setBookings(valid);
             const now = new Date();
-            const pending = valid.filter((b: any) => b.status === 'pending').sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+            // David 2026-10-23: "show the most relevant bookings at the top... bookings that need to be approved or denied [first], then once all the booking requests are done... the booking that is coming up first." Pending (needs a decision) always wins the hero slot; among several pending requests, the one with the soonest check-in is the most urgent, so sort ascending by start_date rather than by when the request came in.
+            const pending = valid.filter((b: any) => b.status === 'pending').sort((a: any, b: any) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())[0];
             const upcoming = valid.filter((b: any) => b.status === 'approved' && new Date(b.start_date) >= now).sort((a: any, b: any) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())[0];
             const featured = pending || upcoming;
             if (featured) {
@@ -1361,7 +1382,8 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
             const valid = guestBookingsRes.data.filter((b: any) => b && b.property);
             const now = new Date();
             const upcoming = valid.filter((b: any) => b.status === 'approved' && new Date(b.start_date) >= now).sort((a: any, b: any) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())[0];
-            const pending = valid.filter((b: any) => b.status === 'pending').sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+            // David 2026-10-23: "show the most relevant bookings at the top... bookings that need to be approved or denied [first], then once all the booking requests are done... the booking that is coming up first." Pending (needs a decision) always wins the hero slot; among several pending requests, the one with the soonest check-in is the most urgent, so sort ascending by start_date rather than by when the request came in.
+            const pending = valid.filter((b: any) => b.status === 'pending').sort((a: any, b: any) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())[0];
             const featured = pending || upcoming;
             if (featured) {
               const [sy, sm, sd] = featured.start_date.slice(0, 10).split('-').map(Number);
@@ -2119,7 +2141,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
                     reporting the failure. Now the error shows as a banner above
                     the list, which always still renders. */}
                 {bookingError && <p className="text-sm text-red-600 p-4">{bookingError}</p>}
-                <UserBookings bookings={bookings} onUpdateStatus={handleUpdateBookingStatus} onRefund={handleRefund} canManageProperty={canManageProperty} />
+                <UserBookings bookings={sortedBookings} onUpdateStatus={handleUpdateBookingStatus} onRefund={handleRefund} canManageProperty={canManageProperty} />
               </div>
             )}
           </div>

@@ -10,7 +10,7 @@
  */
 
 
-import React, { useState, useEffect, useCallback, memo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, addDays } from 'date-fns';
 import { ChevronRight, ChevronDown, X, LogOut, Check, CreditCard as Edit2, Clock, CreditCard, AlertCircle, Mail, MessageSquare, Home } from 'lucide-react';
@@ -345,6 +345,22 @@ export function GuestSidebar({ isOpen, onClose, currentSlug}: GuestSidebarProps)
   const [bookings, setBookings] = useState<(Booking & { property: Property; user: Profile })[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [nextBooking, setNextBooking] = useState<NextBooking | null>(null);
+  // David 2026-10-23: sort the expanded list the same way as the hero card --
+  // pending (needs the host's decision) first, then upcoming stays ordered by
+  // check-in date, with everything else last. Matches AdminSidebarBundle.tsx.
+  const sortedBookings = useMemo(() => {
+    const now = new Date();
+    const priority = (b: typeof bookings[number]) => {
+      if (b.status === 'pending') return 0;
+      if (b.status === 'approved' && new Date(b.start_date) >= now) return 1;
+      return 2;
+    };
+    return [...bookings].sort((a, b) => {
+      const pa = priority(a), pb = priority(b);
+      if (pa !== pb) return pa - pb;
+      return new Date(a.start_date).getTime() - new Date(b.start_date).getTime();
+    });
+  }, [bookings]);
   const [bookingError, setBookingError] = useState<string | null>(null);
 
   // ── Load all published properties for switcher ──────────────────────────────────
@@ -403,8 +419,11 @@ export function GuestSidebar({ isOpen, onClose, currentSlug}: GuestSidebarProps)
           const now = new Date();
           const upcoming = valid.filter((b: any) => b.status === 'approved' && new Date(b.start_date) >= now)
             .sort((a: any, b: any) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())[0];
+          // David 2026-10-23: among several pending requests, surface the one
+          // with the soonest check-in rather than the most recently made --
+          // matches the host-side sidebar's priority ordering.
           const pending = valid.filter((b: any) => b.status === 'pending')
-            .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+            .sort((a: any, b: any) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())[0];
           const featured = pending || upcoming;
           if (featured) {
             const [sy, sm, sd] = featured.start_date.slice(0, 10).split('-').map(Number);
@@ -616,7 +635,7 @@ export function GuestSidebar({ isOpen, onClose, currentSlug}: GuestSidebarProps)
               <div className="border-t border-gray-200">
                 {bookingError
                   ? <p className="text-sm text-red-600 p-4">{bookingError}</p>
-                  : <UserBookings bookings={bookings} />
+                  : <UserBookings bookings={sortedBookings} />
                 }
               </div>
             )}

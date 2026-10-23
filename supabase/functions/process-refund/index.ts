@@ -59,7 +59,23 @@ Deno.serve(async (req: Request) => {
     }
 
     const chargeId = paymentIntent.latest_charge as string;
-    const refund = await stripe.refunds.create({ charge: chargeId });
+
+    // David/Claude 2026-10-17 audit: a Connect-routed booking (transfer_data.
+    // destination + application_fee_amount set at charge time, see
+    // create-payment-intent) was refunding the guest in full from the
+    // platform's own balance WITHOUT clawing back the transfer to the host or
+    // the platform's application fee -- host kept their payout, platform ate
+    // the whole refund. Checked against the PaymentIntent's own transfer_data
+    // (ground truth from Stripe for THIS specific charge) rather than the
+    // property's current stripe_account_status, which can drift from what was
+    // true at booking time. A non-Connect-routed booking has no transfer to
+    // reverse, so reverse_transfer/refund_application_fee are only passed
+    // when transfer_data.destination is actually present.
+    const wasConnectRouted = !!paymentIntent.transfer_data?.destination;
+    const refund = await stripe.refunds.create({
+      charge: chargeId,
+      ...(wasConnectRouted ? { reverse_transfer: true, refund_application_fee: true } : {}),
+    });
 
     // Update booking status
     await supabase

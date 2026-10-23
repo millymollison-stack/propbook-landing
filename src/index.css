@@ -20,24 +20,28 @@ body { background: #0f0f0f; }
 html, body {
   touch-action: manipulation;
   -ms-touch-action: manipulation;
-  /* David 2026-10-23: the double-scrollbar fix previously applied to
-     Layout.tsx's root div (.overflow-x-hidden.overflow-y-visible) never
-     actually worked -- confirmed live via devtools: that div's COMPUTED
-     overflow-y was "auto", not "visible". Per the CSS Overflow spec, when
-     overflow-x and overflow-y are set to different values on the SAME
-     element and one of them is `visible`, the UA is required to force
-     that one to `auto` too -- there's no way to keep an element's
-     overflow-x hidden and its own overflow-y genuinely `visible` at the
-     same time. That div has `min-h-screen` (min-height:100vh), so the
-     instant real content pushed it ~27px past that height, this forced
-     `auto` turned it into its own independent scroll box with its own
-     scrollbar -- right next to the real document scrollbar. Fix: split
-     the two concerns onto different elements. `overflow-x: hidden` lives
-     here, on html/body (the actual document scrolling element), where
-     forcing its own overflow-y to `auto` is harmless -- that's already
-     how the normal page scrollbar works. Layout.tsx's root div now sets
-     neither overflow-x nor overflow-y at all, so it can never become a
-     second, competing scroll container regardless of its content height. */
+}
+/* David 2026-10-23, round 2: the round-1 fix (overflow-x:hidden on the
+   combined `html, body` selector) relocated the exact same bug instead of
+   killing it -- confirmed live via devtools AGAIN, on the deployed site.
+   `body` picked up the SAME forced overflow-y:auto pairing that `html`
+   gets (any element with overflow-x != visible has its own overflow-y
+   force-converted from `visible` to `auto`, same CSS Overflow spec rule
+   as round 1 -- I only reasoned about it for html, not body). Unlike
+   html, body isn't the document's real scrolling element and doesn't
+   have a viewport-anchored clientHeight, so becoming its own overflow:
+   auto box turned IT into a second scrollbar once its content ran ~27px
+   past its own rendered height -- verified live: body's scrollHeight
+   (2562) exceeded its clientHeight (2535) by exactly that 27px, right
+   next to html's own (correct, expected) scrollbar.
+   Verified fix, live, before shipping this: reset body's overflow back
+   to the default (`visible`/`visible`) and body drops out of the
+   scroll-candidate list entirely -- only `html` remains, which is the
+   one real, correct page scrollbar. `overflow-x: hidden` on html ALONE
+   is sufficient to clip horizontal overflow for the whole document (html
+   is the outermost box, body's horizontal overflow is already contained
+   within it) -- there was never a reason to also put it on body. */
+html {
   overflow-x: hidden;
 }
 
@@ -863,7 +867,16 @@ html, body {
   min-height: 2rem;
 }
 
-.w-5 { width: 3.25rem !important;}
+/* David: the dropdown-header chevron (ChevronUp/ChevronDown, PropertyAmenities.tsx)
+   needed a bigger tap target, so this was widened to 3.25rem. Originally written
+   as a bare `.w-5` selector with !important, which clobbered every OTHER w-5-sized
+   icon site-wide (including the amenity list icons a few lines below in the same
+   file) -- their SVG box became 52px wide instead of 20px, so the glyph (which
+   keeps its own aspect ratio) rendered centered inside that oversized box with a
+   big blank margin on the left, making the "Amenities" title above look flush-left
+   by comparison even though the title and the icon's own box were already aligned.
+   Scoped to .dropdown-header so it only touches that chevron. */
+.dropdown-header .w-5 { width: 3.25rem !important; }
 
 .dropdown-header .hero-title {
   /* David: "vertical text placement in the dropdowns got worse -- moved
