@@ -16,33 +16,47 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [denialReason, setDenialReason] = useState('');
   const [showDenialModal, setShowDenialModal] = useState<string | null>(null);
-  const [adminProfile, setAdminProfile] = useState<Profile | null>(null);
+  const [hostProfiles, setHostProfiles] = useState<Record<string, Profile>>({});
   const [isUpdating, setIsUpdating] = useState(false);
   const [isRefunding, setIsRefunding] = useState<string | null>(null);
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
 
-  useEffect(() => {
-    if (!isAdmin) {
-      loadAdminProfile();
-    }
-  }, [isAdmin]);
+  const uniquePropertyIds = useMemo(
+    () => Array.from(new Set(bookings.map(b => b.property.id))),
+    [bookings]
+  );
 
-  const loadAdminProfile = async () => {
+  useEffect(() => {
+    if (!isAdmin && uniquePropertyIds.length > 0) {
+      loadHostProfiles(uniquePropertyIds);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, uniquePropertyIds.join(',')]);
+
+  const loadHostProfiles = async (propertyIds: string[]) => {
     try {
-      // Public view — see David 2026-09-22 RLS lockdown, the full `profiles`
-      // table is no longer publicly readable.
-      const { data: adminUsers, error } = await supabase
-        .from('host_contact')
+      // David/Claude 2026-10-24: this used to query `host_contact` filtered only
+      // by role='admin' with no property scoping -- on a platform with more
+      // than one admin-role profile it just grabbed whichever sorted first and
+      // showed THAT as "the host" for every booking in this list, regardless
+      // of which property each one is actually for. This list can span
+      // multiple properties/hosts at once, so one shared profile was never
+      // going to be right -- fixed to fetch each property's actual owner via
+      // the property_host_contact view and key the result by property_id.
+      const { data: hostRows, error } = await supabase
+        .from('property_host_contact')
         .select('*')
-        .eq('role', 'admin')
-        .limit(1)
-        .single();
+        .in('property_id', propertyIds);
 
       if (error) throw error;
-      setAdminProfile(adminUsers);
+      const map: Record<string, Profile> = {};
+      for (const row of hostRows || []) {
+        map[row.property_id] = row;
+      }
+      setHostProfiles(map);
     } catch (err) {
-      console.error('Failed to load admin profile:', err);
+      console.error('Failed to load host profiles:', err);
     }
   };
 
@@ -85,6 +99,47 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
     }
     return filtered;
   }, [bookings, statusFilter]);
+
+  // David 2026-10-24: "once a booking has moved into the past, place it in a
+  // closed dropdown and reduce it to just dates, guest email and payment
+  // status -- it's no longer important, make it look like a line item on a
+  // financial record." A stay counts as past once its checkout date (the day
+  // after end_date, matching the "Check-out" date shown below) has gone by.
+  const todayStart = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
+
+  const { upcomingBookings, pastBookings } = useMemo(() => {
+    const upcoming: typeof filteredBookings = [];
+    const past: typeof filteredBookings = [];
+    for (const booking of filteredBookings) {
+      const checkout = addDays(new Date(booking.end_date), 1);
+      if (checkout < todayStart) {
+        past.push(booking);
+      } else {
+        upcoming.push(booking);
+      }
+    }
+    return { upcomingBookings: upcoming, pastBookings: past };
+  }, [filteredBookings, todayStart]);
+
+  const paymentStatusLabel = (status: PaymentStatus) => ({
+    paid: 'Paid',
+    pending: 'Pending',
+    authorized: 'Card Held',
+    canceled: 'Hold Released',
+    unpaid: 'Unpaid',
+    refunded: 'Refunded',
+    failed: 'Failed',
+  }[status] || 'Unknown');
+
+  const paymentStatusColor = (status: PaymentStatus) => ({
+    paid: 'text-green-700',
+    refunded: 'text-blue-700',
+    failed: 'text-red-700',
+  }[status as string] || 'text-gray-500');
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
@@ -145,7 +200,7 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="w-48 text-base border-gray-300 rounded-md shadow-sm focus:ring-[var(--brand)] focus:border-[#C47756] bookings-filter-select"
+          className="w-48 text-base border-gray-300 rounded-md shadow-sm focus:ring-[var(--brand)] focus:border-[#c355c0] bookings-filter-select"
         >
           <option value="all">All Statuses</option>
           <option value="pending">Pending</option>
@@ -156,7 +211,7 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
       </div>
 
       <div className="divide-y divide-gray-200">
-        {filteredBookings.map((booking) => (
+        {upcomingBookings.map((booking) => (
           <div key={booking.id} className="py-4">
             <div className="flex justify-center items-center gap-2 mb-4 flex-wrap">
               {getStatusBadge(booking.status)}
@@ -189,15 +244,15 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
                 <div className="body-on-light">
                   <div className="flex items-center">
                     <User className="h-4 w-4 text-gray-400 mr-2" />
-                    {adminProfile?.full_name || 'Property Manager'}
+                    {hostProfiles[booking.property.id]?.full_name || 'Property Manager'}
                   </div>
                   <div className="flex items-center mt-1">
                     <Mail className="h-4 w-4 text-gray-400 mr-2" />
-                    {adminProfile?.email || 'contact@surfhousebaja.com'}
+                    {hostProfiles[booking.property.id]?.email || 'contact@surfhousebaja.com'}
                   </div>
                   <div className="flex items-center mt-1">
                     <Phone className="h-4 w-4 text-gray-400 mr-2" />
-                    {adminProfile?.phone_number || '+1 (555) 123-4567'}
+                    {hostProfiles[booking.property.id]?.phone_number || '+1 (555) 123-4567'}
                   </div>
                 </div>
               </div>
@@ -256,7 +311,7 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
                   <textarea
                     rows={2}
                     autoFocus
-                    className="shadow-sm focus:ring-[var(--brand)] focus:border-[#C47756] block w-full sm:text-sm border-gray-300 rounded-md"
+                    className="shadow-sm focus:ring-[var(--brand)] focus:border-[#c355c0] block w-full sm:text-sm border-gray-300 rounded-md"
                     placeholder="Optional -- e.g. dates no longer available"
                     value={denialReason}
                     onChange={(e) => setDenialReason(e.target.value)}
@@ -321,6 +376,32 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
           </div>
         ))}
       </div>
+
+      {pastBookings.length > 0 && (
+        <details className="border-t border-gray-200 pt-3">
+          <summary className="cursor-pointer select-none text-sm font-medium text-gray-500 hover:text-gray-700">
+            Past bookings ({pastBookings.length})
+          </summary>
+          <div className="mt-2 divide-y divide-gray-100">
+            {pastBookings.map((booking) => (
+              <div
+                key={booking.id}
+                className="flex items-center gap-3 py-1.5 text-xs text-gray-500 font-mono [font-variant-numeric:tabular-nums]"
+              >
+                <span className="shrink-0 w-36">
+                  {format(new Date(booking.start_date), 'MMM d')}–{format(addDays(new Date(booking.end_date), 1), 'MMM d, yyyy')}
+                </span>
+                <span className="flex-1 truncate text-gray-400">
+                  {isAdmin ? (booking.user?.email || '—') : booking.property.title}
+                </span>
+                <span className={`shrink-0 w-24 text-right ${paymentStatusColor(booking.payment_status)}`}>
+                  {paymentStatusLabel(booking.payment_status)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
 
     </div>
   );

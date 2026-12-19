@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../store/auth';
 import type { Property, PropertyImage, Booking } from '../types';
 import { Layers } from 'lucide-react';
+import { WifiGuestsPanel } from '../components/WifiGuestsPanel';
 
 export function PropertyAdmin() {
   const { user } = useAuth();
@@ -14,7 +15,7 @@ export function PropertyAdmin() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [images, setImages] = useState<PropertyImage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'properties' | 'bookings' | 'images' | 'settings'>('properties');
+  const [activeTab, setActiveTab] = useState<'properties' | 'bookings' | 'images' | 'settings' | 'wifi'>('properties');
 
   useEffect(() => {
     if (user?.id) {
@@ -197,7 +198,7 @@ export function PropertyAdmin() {
       {/* Tabs */}
       <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="flex gap-4 border-b mb-6">
-          {(['properties', 'bookings', 'images', 'settings'] as const).map(tab => (
+          {(['properties', 'bookings', 'images', 'settings', 'wifi'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -231,6 +232,10 @@ export function PropertyAdmin() {
             onUpdate={updateImage}
             propertyId={selectedProperty.id}
           />
+        )}
+
+        {activeTab === 'wifi' && selectedProperty && (
+          <WifiGuestsPanel property={selectedProperty} />
         )}
 
         {activeTab === 'settings' && selectedProperty && (

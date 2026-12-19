@@ -29,6 +29,17 @@ interface PropertyUpdate {
   bathrooms?: number | null;
   max_guests?: number | null;
   price_per_night?: number | null;
+  // David/Claude 2026-10-25: "Management" sidebar section fields -- weekend_price
+  // overrides price_per_night for Fri/Sat nights (see BookingCalendar.tsx),
+  // cleaning_fee is added once per booking (not per night), cleaner_email +
+  // cleaner_auto_notify drive the new cleaner-notification email in
+  // send-booking-email. This function already passes through any key present
+  // in the request body regardless of this interface (see `...updates` below)
+  // -- these are listed for documentation/type-safety on the client side.
+  weekend_price?: number | null;
+  cleaning_fee?: number | null;
+  cleaner_email?: string | null;
+  cleaner_auto_notify?: boolean | null;
   hero_image?: string | null;
   images?: string[] | null;
   site_url?: string | null;

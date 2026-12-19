@@ -41,8 +41,8 @@ export function loadBrandColor() {
     const raw = localStorage.getItem('site-brand-color');
     if (!raw) return;
     const { brand, brandHover, brandDisabled } = JSON.parse(raw);
-    document.documentElement.style.setProperty('--brand', brand || '#C47756');
-    document.documentElement.style.setProperty('--brand-hover', brandHover || adjustBrightness(brand || '#C47756', -20));
-    document.documentElement.style.setProperty('--brand-disabled', brandDisabled || adjustBrightness(brand || '#C47756', 35));
+    document.documentElement.style.setProperty('--brand', brand || '#c355c0');
+    document.documentElement.style.setProperty('--brand-hover', brandHover || adjustBrightness(brand || '#c355c0', -20));
+    document.documentElement.style.setProperty('--brand-disabled', brandDisabled || adjustBrightness(brand || '#c355c0', 35));
   } catch (e) {}
 }

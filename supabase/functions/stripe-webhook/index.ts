@@ -32,7 +32,7 @@ async function sendUnverifiedHostBookingEmail(to: string, hostName: string | nul
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
       body: JSON.stringify({
-        from: "Surf House Baja <hello@updates.mollisondavid.com>",
+        from: "PropBook.Pro <hello@updates.mollisondavid.com>",
         to: [to],
         subject: `IMPORTANT: Verify your account to receive this booking's payment`,
         html: `
@@ -185,6 +185,35 @@ export default Deno.serve({ verifyJwt: false }, async (req: Request) => {
         console.log(`[stripe-webhook] Profile updated for email=${email}`);
       }
 
+      // David/Claude 2026-10-27: "once someone pays for a subscription then
+      // we pull the photo files and resave them to the bucket." This is the
+      // first successful payment for this user -- fire-and-forget each of
+      // their properties through rehost-property-images (idempotent via
+      // properties.images_rehosted, so a later plan-change checkout here is
+      // harmless, not a double-download). Never await -- must not hold up
+      // or fail this webhook if rehosting has a problem.
+      if (userId) {
+        try {
+          const { data: ownedProps } = await supabase
+            .from("properties")
+            .select("id")
+            .eq("owner_id", userId)
+            .eq("images_rehosted", false);
+          for (const p of ownedProps || []) {
+            fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/rehost-property-images`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+              },
+              body: JSON.stringify({ propertyId: p.id }),
+            }).catch((e) => console.error("[stripe-webhook] rehost-property-images fetch failed:", e));
+          }
+        } catch (e) {
+          console.error("[stripe-webhook] Could not queue image rehosting:", e);
+        }
+      }
+
       // David: removed the old "trigger deploy" fetch to stripe-subscription here -- it
       // called into a dead code path (renderPropertyHtml, several undeclared variables,
       // always threw) that was silently swallowed by this try/catch and did nothing. The
@@ -199,25 +228,61 @@ export default Deno.serve({ verifyJwt: false }, async (req: Request) => {
       const totalMonthly = (sub as any).items?.data?.reduce(
         (sum: number, i: any) => sum + (i.price?.unit_amount || 0), 0
       ) ?? 0;
-      await supabase.from("profiles").update({
+      const profileUpdate: Record<string, unknown> = {
         stripe_subscription_status: sub.status,
         stripe_subscription_id: sub.id,
         stripe_subscription_amount: totalMonthly,
         stripe_subscription_period_end: sub.current_period_end
           ? new Date(sub.current_period_end * 1000).toISOString()
           : null,
-      }).eq("stripe_customer_id", sub.customer as string);
+      };
+      // David/Claude 2026-10-27: an active status here means a resubscribe
+      // (or a plan change) -- clear the cancellation timestamp and, more
+      // importantly, pull their properties back off the 30-day deletion
+      // countdown. Without this, someone who cancels and re-subscribes
+      // within the grace period would still get deleted on schedule.
+      if (sub.status === "active" || sub.status === "trialing") {
+        profileUpdate.stripe_subscription_cancelled_at = null;
+      }
+      const { data: reactivatedProfile } = await supabase
+        .from("profiles")
+        .update(profileUpdate)
+        .eq("stripe_customer_id", sub.customer as string)
+        .select("id")
+        .maybeSingle();
+      if (reactivatedProfile?.id && (sub.status === "active" || sub.status === "trialing")) {
+        await supabase.from("properties")
+          .update({ scheduled_deletion_at: null, deletion_warning_sent_at: null })
+          .eq("owner_id", reactivatedProfile.id)
+          .eq("status", "active");
+      }
       console.log(`[stripe-webhook] Subscription ${event.type} for customer=${sub.customer}, status=${sub.status}`);
       break;
     }
 
     case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
-      await supabase.from("profiles").update({
+      const cancelledAt = new Date().toISOString();
+      const { data: cancelledProfile } = await supabase.from("profiles").update({
         stripe_subscription_status: "cancelled",
         stripe_subscription_id: null,
-      }).eq("stripe_customer_id", sub.customer as string);
-      console.log(`[stripe-webhook] Subscription deleted`);
+        stripe_subscription_cancelled_at: cancelledAt,
+      }).eq("stripe_customer_id", sub.customer as string)
+        .select("id")
+        .maybeSingle();
+      // David/Claude 2026-10-27: "once a subscription is 30 days cancelled
+      // we will block the page." Starts the clock right here, on their live
+      // (status='active') properties only -- a draft that was never
+      // published has its own separate stale-draft clock in
+      // process-site-deletions, not this one.
+      if (cancelledProfile?.id) {
+        const deletionAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        await supabase.from("properties")
+          .update({ scheduled_deletion_at: deletionAt, deletion_warning_sent_at: null })
+          .eq("owner_id", cancelledProfile.id)
+          .eq("status", "active");
+      }
+      console.log(`[stripe-webhook] Subscription deleted, 30-day deletion clock started for customer=${sub.customer}`);
       break;
     }
 

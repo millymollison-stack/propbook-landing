@@ -3,7 +3,10 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 
 interface BookingEmailRequest {
-  type: 'booking_request' | 'booking_pending' | 'booking_payment_held' | 'booking_approved' | 'booking_confirmed' | 'booking_denied' | 'booking_id_request';
+  type: 'booking_request' | 'booking_pending' | 'booking_payment_held' | 'booking_approved' | 'booking_confirmed' | 'booking_denied' | 'booking_id_request' | 'cleaner_notification' | 'site_deletion_warning';
+  // David/Claude 2026-10-27: site_deletion_warning only -- days left on the
+  // 30-day countdown at the moment process-site-deletions sends this.
+  daysRemaining?: number;
   booking: {
     id?: string;
     start_date: string;
@@ -25,6 +28,8 @@ interface BookingEmailRequest {
     latitude?: number | null;
     longitude?: number | null;
     location_type?: string | null;
+    // David/Claude 2026-10-25: for cleaner_notification's hero image below.
+    hero_image?: string | null;
   };
   adminEmail: string;
   adminName: string;
@@ -40,7 +45,7 @@ async function sendEmail(to: string, subject: string, html: string) {
       'Authorization': `Bearer ${RESEND_API_KEY}`,
     },
     body: JSON.stringify({
-      from: 'Surf House Baja <hello@updates.mollisondavid.com>',
+      from: 'PropBook.Pro <hello@updates.mollisondavid.com>',
       to: [to],
       subject,
       html,
@@ -72,7 +77,7 @@ function propertyLocationHtml(property: BookingEmailRequest['property']): string
 }
 
 function getEmailContent(data: BookingEmailRequest): { subject: string; html: string } {
-  const { type, booking, user, property, denialReason } = data;
+  const { type, booking, user, property, denialReason, daysRemaining } = data;
   const guestName = user.full_name || 'Guest';
 
   // Booking request - sent to ADMIN
@@ -209,6 +214,57 @@ function getEmailContent(data: BookingEmailRequest): { subject: string; html: st
     };
   }
 
+  // David/Claude 2026-10-25: cleaner auto-notification -- "send auto
+  // notifications to cleaner y/n... use our hero graphic at the top of the
+  // email" and "a little calendar reference." Sent to the property's
+  // cleaner_email (see sendCleanerNotificationEmail in emailService.ts),
+  // only when the host has the Management-section toggle on.
+  if (type === 'site_deletion_warning') {
+    const ownerName = user.full_name?.trim() || 'there';
+    const days = typeof daysRemaining === 'number' ? daysRemaining : 5;
+    const dayWord = days === 1 ? 'day' : 'days';
+    return {
+      subject: `${property.title} will be removed in ${days} ${dayWord} — action needed`,
+      html: `
+        <h1>Hi ${ownerName},</h1>
+        <p>We wanted to give you a heads up: your subscription for <strong>${property.title}</strong> was cancelled, and the site (along with its photos, bookings, and reviews) is scheduled to be permanently removed in <strong>${days} ${dayWord}</strong>.</p>
+        <p>If you'd like to keep it, just renew your plan any time before then and everything stays exactly as it is — nothing else needs to change.</p>
+        <p>No pressure either way, and we're genuinely happy to help if anything about this is unclear or if you've run into an issue along the way — just reply to this email or reach us at <a href="mailto:hello@propbook.pro">hello@propbook.pro</a> and we'll sort it out with you.</p>
+        <p>Thanks for building with PropBook.</p>
+      `,
+    };
+  }
+
+  if (type === 'cleaner_notification') {
+    const heroImageHtml = property.hero_image
+      ? `<img src="${property.hero_image}" alt="${property.title}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;margin-bottom:20px;" />`
+      : '';
+    return {
+      subject: `Cleaning needed — ${property.title}`,
+      html: `
+        ${heroImageHtml}
+        <h1>New Booking — Cleaning Reminder</h1>
+        <p>A booking has just been confirmed at <strong>${property.title}</strong>. Here are the dates for your reference:</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;font-size:14px;">
+          <tr style="background:#f9fafb;">
+            <td style="padding:10px 14px;border-bottom:1px solid #e5e7eb;"><strong>Check-in</strong></td>
+            <td style="padding:10px 14px;border-bottom:1px solid #e5e7eb;text-align:right;">${booking.start_date}, 3:00 PM</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;border-bottom:1px solid #e5e7eb;"><strong>Check-out</strong></td>
+            <td style="padding:10px 14px;border-bottom:1px solid #e5e7eb;text-align:right;">${booking.end_date}, 11:00 AM</td>
+          </tr>
+          <tr style="background:#f9fafb;">
+            <td style="padding:10px 14px;"><strong>Guests</strong></td>
+            <td style="padding:10px 14px;text-align:right;">${booking.guest_count}</td>
+          </tr>
+        </table>
+        ${propertyLocationHtml(property)}
+        <p>Please have the property cleaned and ready before the next check-in.</p>
+      `,
+    };
+  }
+
   // Booking confirmed - kept for backward compatibility / other callers.
   // No longer used in the main instant-book flow (see booking_payment_held
   // and booking_approved above), but left intact rather than removed.
@@ -313,7 +369,13 @@ serve(async (req) => {
     let subject: string;
     let html: string;
 
-    if (data.type === 'booking_request') {
+    if (data.type === 'booking_request' || data.type === 'cleaner_notification' || data.type === 'site_deletion_warning') {
+      // booking_request goes to the host; cleaner_notification goes to
+      // whatever cleaner email the host set in the Management sidebar
+      // section; site_deletion_warning goes to the property owner --
+      // all three arrive in adminEmail from the caller (see
+      // emailService.ts's getHostContact / sendCleanerNotificationEmail,
+      // and process-site-deletions for this one).
       to = data.adminEmail;
       const content = getEmailContent(data);
       subject = content.subject;

@@ -24,3 +24,14 @@
     ExpiresDefault "access"
   </FilesMatch>
 </IfModule>
+
+# David/Claude 2026-10-27: www.propbook.pro/props/<slug> pages were blank.
+# Property HTML loads <script type="module" src="//propbook.pro/dev/assets/index.js">.
+# Module scripts are fetched with CORS, so from the www. origin the browser
+# blocked the bundle (no Access-Control-Allow-Origin header) and the page never
+# rendered. The root www->apex redirect doesn't fire under /props/<slug>/
+# because each property folder has its own .htaccess. Allow any origin to load
+# these public static files.
+<IfModule mod_headers.c>
+  Header set Access-Control-Allow-Origin "*"
+</IfModule>

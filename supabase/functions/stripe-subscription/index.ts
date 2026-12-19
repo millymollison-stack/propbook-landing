@@ -156,28 +156,29 @@ Deno.serve(async (req: Request) => {
       // offered them (pruned to Starter-only back on 2026-09-22, since they were
       // placeholder prices with no real Stripe Price behind them), so those branches
       // were unreachable dead code. 'growth' replaces them: $25/mo, up to 2 sites.
-      //
-      // GROWTH_PRICE_ID is a placeholder -- run setup-growth-price ONCE (a one-time
-      // function, same pattern as sync-stripe-account-statuses), and paste the priceId
-      // it returns in here before deploying this file, or every Growth checkout will
-      // fail with an invalid-price error from Stripe.
-      //
-      // David 2026-10-22: Spotlight added the same way, $124.99/mo -- it's "Coming
-      // Soon" (an inert, unclickable button) in both the app and the landing page, so
-      // nothing calls this with plan: 'spotlight' yet. Wiring the real price now so
-      // flipping Spotlight on later is just a UI change, not another round-trip here.
-      //
-      // David 2026-10-22 (later same day): prices revised again -- Starter $10->$14.99,
-      // Growth $25->$24.99, Spotlight $124.99->$99.99. Starter is the one LIVE,
-      // purchasable tier, so its real price has to move too or checkout would still
-      // charge the old $10 while the UI shows $14.99. All three below are placeholders
-      // -- run setup-revised-tier-prices ONCE and paste its three priceIds in here.
-      // Existing Starter subscribers keep their original $10 price; this only affects
-      // new checkouts.
+      // Spotlight ($124.99/mo at the time) was wired up the same way on 2026-10-22,
+      // though it's still "Coming Soon" (inert button) in the app and landing page --
+      // nothing calls this with plan: 'spotlight' yet. Prices were revised again later
+      // that day: Starter $10->$14.99, Growth $25->$24.99, Spotlight $124.99->$99.99.
+      // Existing Starter subscribers from before that change keep their original $10
+      // price; it only affects new checkouts.
       const plan = body.plan || 'starter';
-      const STARTER_PRICE_ID = 'price_1UTSahK5ECFjIqP3rfWlWju9';
-      const GROWTH_PRICE_ID = 'price_1UTSahK5ECFjIqP3FTtGEfxd';
-      const SPOTLIGHT_PRICE_ID = 'price_1UTSahK5ECFjIqP3wjKsYFSa';
+      // David/Claude 2026-10-24: swapped to the live-mode price IDs for the
+      // go-live cutover -- these only work with a live STRIPE_SECRET_KEY.
+      // Previous test-mode IDs: price_1UTSahK5ECFjIqP3rfWlWju9 (starter),
+      // price_1UTSahK5ECFjIqP3FTtGEfxd (growth), price_1UTSahK5ECFjIqP3wjKsYFSa
+      // (spotlight) -- keep these if ever testing checkout against a test key again.
+      // David/Claude 2026-10-27: swapped to the revised live-mode prices
+      // created by setup-revised-tier-prices on 2026-10-22 (Starter
+      // $10->$14.99, Growth $25->$24.99, Spotlight $124.99->$99.99) --
+      // that function was deployed back then but its returned price ids
+      // were never actually copied in here, so every checkout kept
+      // charging the old $10 Starter price while the landing page/app
+      // displayed $14.99. Existing subscribers on the old price are
+      // unaffected; this only changes what NEW checkouts charge.
+      const STARTER_PRICE_ID = 'price_1UVF1hK5ECFjIqP3e7XA1wkB';
+      const GROWTH_PRICE_ID = 'price_1UVF1iK5ECFjIqP3LbZp6EBZ';
+      const SPOTLIGHT_PRICE_ID = 'price_1UVF1iK5ECFjIqP3akfETHV0';
       const priceId = plan === 'growth' ? GROWTH_PRICE_ID
         : plan === 'spotlight' ? SPOTLIGHT_PRICE_ID
         : STARTER_PRICE_ID; // starter default

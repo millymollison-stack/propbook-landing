@@ -30,7 +30,16 @@ export interface Property {
   description: string;
   hero_image: string;
   images: string[];
+  // David/Claude 2026-12-11: single walkthrough-video URL (not a gallery
+  // table like property_images -- one video per property is the common case).
+  video_url?: string | null;
   price_per_night: number;
+  // David/Claude 2026-10-25: Management sidebar section fields.
+  weekend_price?: number | null;
+  cleaning_fee?: number | null;
+  cleaner_email?: string | null;
+  cleaner_auto_notify?: boolean | null;
+  scheduled_deletion_at?: string | null;
   max_guests: number;
   bedrooms: number;
   beds: number;
@@ -50,6 +59,12 @@ export interface Property {
   property_headline: string | null;
   property_intro: string | null;
   custom_domain: string | null;
+  // David/Claude 2026-12-12: connect-domain flow (AdminSidebarBundle.tsx
+  // WebsiteSection) -- not written into window.__PROPERTY_DATA__ since
+  // they're admin-only, never read by the public-facing site.
+  custom_domain_status?: 'pending_dns' | 'connecting' | 'active' | 'error' | null;
+  custom_domain_error?: string | null;
+  custom_domain_zone_id?: string | null;
   status: 'draft' | 'building' | 'active' | 'inactive' | null;
   site_url: string | null;
   server_ip: string | null;
@@ -71,6 +86,11 @@ export interface PropertyImage {
   is_featured: boolean;
   is_main: boolean;
   is_background: boolean;
+  // David/Claude 2026-12-11: the walkthrough video lives in this same table
+  // as a row with media_type: 'video' -- so it gets the exact same
+  // select/feature/delete controls as a photo. Defaults to 'image' in the DB
+  // for every existing row.
+  media_type?: 'image' | 'video';
   created_at: string;
 }
 

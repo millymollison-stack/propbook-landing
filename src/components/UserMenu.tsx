@@ -29,6 +29,21 @@ export function UserMenu() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
 
+  const handleDisconnectDomain = async () => {
+    if (!window.confirm('Disconnect this domain? Visitors will need to use the propbook.pro link until you reconnect it.')) return;
+    setDomainLoading(true);
+    setDomainActionError(null);
+    try {
+      await callDomainFn('disconnect');
+      setDomainState({ status: null });
+      setUserProperty((prev: any) => prev ? { ...prev, custom_domain: null, custom_domain_status: null } : prev);
+    } catch (err: any) {
+      setDomainActionError(err.message || 'Could not disconnect');
+    } finally {
+      setDomainLoading(false);
+    }
+  };
+
   const isSaaSAdmin = user?.role === 'saas_admin';
   const isAdmin = user?.role === 'admin';
   const isGuest = !isSaaSAdmin && !isAdmin;

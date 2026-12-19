@@ -245,6 +245,13 @@ export function AdminDashboard() {
               }).catch((idErr) => {
                 console.error('❌ Failed to send ID request email:', idErr);
               });
+
+              // David/Claude 2026-10-25: cleaner auto-notification -- gated
+              // inside sendCleanerNotificationEmail itself on the Management
+              // section's toggle + a cleaner email being set.
+              EmailNotificationService.sendCleanerNotificationEmail(approvedEmailData).catch((cleanerErr) => {
+                console.error('❌ Failed to send cleaner notification email:', cleanerErr);
+              });
             } else if (status === 'denied') {
               console.log('Calling sendBookingDenialEmail with reason:', denialReason);
               await EmailNotificationService.sendBookingDenialEmail({
@@ -472,7 +479,7 @@ export function AdminDashboard() {
                         setSelectedBookings([]);
                       }
                     }}
-                    className="h-4 w-4 text-[var(--brand)] focus:ring-[#C47756] border-gray-300 rounded"
+                    className="h-4 w-4 text-[var(--brand)] focus:ring-[#c355c0] border-gray-300 rounded"
                   />
                 </th>
                 <th scope="col" className="px-6 py-3 text-left table-header-on-light">
@@ -506,7 +513,7 @@ export function AdminDashboard() {
                           setSelectedBookings(selectedBookings.filter(id => id !== booking.id));
                         }
                       }}
-                      className="h-4 w-4 text-[var(--brand)] focus:ring-[#C47756] border-gray-300 rounded"
+                      className="h-4 w-4 text-[var(--brand)] focus:ring-[#c355c0] border-gray-300 rounded"
                     />
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">

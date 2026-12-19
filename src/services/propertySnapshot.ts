@@ -76,6 +76,7 @@ export interface PropertyImageSnapshot {
   is_featured: boolean;
   is_main: boolean;
   is_background: boolean;
+  media_type: 'image' | 'video';
 }
 
 export interface PropertyDataSnapshot {
@@ -88,6 +89,7 @@ export interface PropertyDataSnapshot {
   property_headline: string | null;
   property_intro: string | null;
   hero_image: string;
+  video_url: string | null;
   /** Flat, ordered URL list — kept for back-compat with existing readers. */
   images: string[];
   /** Full property_images rows, in order — the real source of truth for
@@ -158,6 +160,7 @@ export async function fetchPropertyDataSnapshot(propertyId: string): Promise<Pro
     is_featured: !!row.is_featured,
     is_main: !!row.is_main,
     is_background: !!row.is_background,
+    media_type: row.media_type === 'video' ? 'video' : 'image',
   }));
 
   // property_images is the source of truth once a property has rows in it
@@ -182,6 +185,7 @@ export async function fetchPropertyDataSnapshot(propertyId: string): Promise<Pro
     property_headline: prop.property_headline ?? prop.property_title ?? prop.title ?? null,
     property_intro: prop.property_intro || '',
     hero_image: prop.hero_image || images[0] || '',
+    video_url: prop.video_url ?? null,
     images,
     propertyImages,
     address: prop.address || '',

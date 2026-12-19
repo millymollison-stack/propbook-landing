@@ -341,7 +341,16 @@ export function PaymentForm({
     <div className="sb-panel-bg rounded-lg space-y-5">
       {/* Booking summary */}
       <div>
-        <h3 className="h4-on-light mb-1 payment-modal-title">Complete payment</h3>
+        {/* David/Claude 2026-10-26: "same css classes on the heading font as
+            the title is smaller than usual" -- this heading only ever picked
+            up .payment-modal-title's font-family override on top of the
+            shared .h4-on-light (1.125rem/18px, used by ~12 plain admin/list
+            headings), while every other modal title in the booking flow
+            ("Confirm Your Booking" etc.) uses .hero-title-edit's much larger
+            clamp(1.49rem, 3.78vw, 2.16rem) display-font scale via
+            .booking-modal-title. Swapping to that same pair so this title
+            matches size-for-size, not just font-family. */}
+        <h2 className="hero-title-edit booking-modal-title mb-1">Complete payment</h2>
         <p className="body-on-light text-sm mb-3">You're one step away from a confirmed booking.</p>
         <div className="bg-gray-50 rounded-lg p-4 text-sm space-y-2">
           <div className="flex justify-between gap-3">
@@ -387,7 +396,7 @@ export function PaymentForm({
             appearance: {
               theme: 'stripe',
               variables: {
-                colorPrimary: '#C47756',
+                colorPrimary: '#c355c0',
                 borderRadius: '8px',
                 // David 2026-09-22: "not Times Roman" -- PaymentElement
                 // renders in its own cross-origin iframe, so the CSS

@@ -16,6 +16,7 @@ import { duplicateSiteAfterPayment } from '../services/siteDuplicationService';
 import { EmailNotificationService } from '../services/emailService';
 import { describeInvokeError, errorMessage } from '../utils/bookingErrors';
 import { SeoSection, type SocialLinks } from './SeoSection';
+import { WifiGuestsPanel } from '../components/WifiGuestsPanel';
 
 // ─────────────────────────────────────────────
 // SECTION 1 — Extended Profile (app type + services fields)
@@ -194,7 +195,27 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
             {booking.special_requests && (
               <div className="mt-4"><dt className="text-sm font-medium text-gray-500 flex items-center"><MessageSquare className="h-4 w-4 mr-1" />Special Requests</dt><dd className="mt-1 text-sm text-gray-900">{booking.special_requests}</dd></div>
             )}
-            {canManage && booking.status === 'pending' && (
+            {canManage && booking.status === 'pending' && booking.payment_status !== 'authorized' && (
+              // David/Claude 2026-10-29: a booking row is created the instant a
+              // guest clicks "Book Now", before they've even seen the Stripe
+              // card form -- so an abandoned checkout (popup opened, no card
+              // ever entered) used to show up here identically to a real
+              // pending-approval request with an actual card hold. Approve/Deny
+              // only make sense once payment_status reaches 'authorized' (the
+              // guest actually submitted a card and Stripe placed the hold) --
+              // capture-booking-payment already refuses to capture anything
+              // before that, so this was always a dead-end click, just a
+              // confusing one. Below 'authorized', there's nothing to decide
+              // yet, so no action buttons -- just a note of what's actually
+              // happening.
+              <div className="mt-4 flex justify-center">
+                <p className="text-xs text-gray-500 italic">
+                  Waiting on the guest to complete payment -- nothing to approve yet.
+                  {booking.payment_status === 'unpaid' && ' (This checkout may have been abandoned.)'}
+                </p>
+              </div>
+            )}
+            {canManage && booking.status === 'pending' && booking.payment_status === 'authorized' && (
               <div className="mt-4">
                 {/* David 2026-10-19: Deny used to open a fixed inset-0 modal --
                     this sidebar panel slides in/out with a CSS transform,
@@ -284,8 +305,19 @@ interface StripeConnectData {
   available_balance: number;
   pending_balance: number;
   currency: string;
+  country?: string;
   bank_account?: { bank_name: string; last4: string; account_holder_name: string } | null;
 }
+
+// David/Claude 2026-10-24: hosts can now onboard as US or UK (Stripe's
+// cross-border payouts supports any US/UK/EEA/Canada/Switzerland pairing
+// between platform and connected account -- see stripe-connect/index.ts).
+// Keyed by the Stripe account `country` code; extend alongside
+// SUPPORTED_ACCOUNT_COUNTRIES on the backend as more regions are added.
+const PAYOUT_COUNTRIES: { code: string; label: string; flag: string }[] = [
+  { code: 'US', label: 'United States', flag: '🇺🇸' },
+  { code: 'GB', label: 'United Kingdom', flag: '🇬🇧' },
+];
 
 interface SubscriptionData {
   id: string;
@@ -449,13 +481,135 @@ function PropertySection({ imageCount, isEditing, fields, onChange }: {
   );
 }
 
-function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effectivePlan }: {
+// David/Claude 2026-10-25: "Management" section -- pricing + cleaner contact,
+// requested as a new sidebar section sitting right under Property.
+type ManagementFields = {
+  price_per_night: string; weekend_price: string; cleaning_fee: string;
+  cleaner_email: string; cleaner_auto_notify: boolean;
+};
+
+function ManagementSection({ isEditing, fields, onChange, effectivePlan }: {
+  isEditing: boolean;
+  fields: ManagementFields;
+  onChange: React.Dispatch<React.SetStateAction<ManagementFields>>;
+  effectivePlan?: string;
+}) {
+  // Same Growth/Spotlight gate WebsiteSection uses for custom domains --
+  // "AI agent" access is a Tier 2 (Growth) feature too.
+  const hasTier2 = effectivePlan === 'growth' || effectivePlan === 'spotlight';
+  return (
+    <div>
+      <div className="sb-field-row">
+        <h4 className="sb-h4-grey">Price per night</h4>
+        {isEditing
+          ? <input type="number" min="0" step="0.01" value={fields.price_per_night} onChange={e => onChange(p => ({ ...p, price_per_night: e.target.value }))} className="sb-input" placeholder="e.g. 150" />
+          : <p className="sb-field-value">{fields.price_per_night ? `$${fields.price_per_night}` : '—'}</p>}
+      </div>
+      <div className="sb-field-row">
+        <h4 className="sb-h4-grey">Weekend price</h4>
+        {isEditing
+          ? <input type="number" min="0" step="0.01" value={fields.weekend_price} onChange={e => onChange(p => ({ ...p, weekend_price: e.target.value }))} className="sb-input" placeholder="Same as price per night" />
+          : <p className="sb-field-value">{fields.weekend_price ? `$${fields.weekend_price}` : '—'}</p>}
+      </div>
+      <div className="sb-field-row">
+        <h4 className="sb-h4-grey">Cleaning fee</h4>
+        {isEditing
+          ? <input type="number" min="0" step="0.01" value={fields.cleaning_fee} onChange={e => onChange(p => ({ ...p, cleaning_fee: e.target.value }))} className="sb-input" placeholder="e.g. 60" />
+          : <p className="sb-field-value">{fields.cleaning_fee ? `$${fields.cleaning_fee}` : '—'}</p>}
+      </div>
+      <div className="sb-field-row">
+        <h4 className="sb-h4-grey">Cleaner email</h4>
+        {isEditing
+          ? <input type="email" value={fields.cleaner_email} onChange={e => onChange(p => ({ ...p, cleaner_email: e.target.value }))} className="sb-input" placeholder="cleaner@example.com" />
+          : <p className="sb-field-value">{fields.cleaner_email || '—'}</p>}
+      </div>
+      <div className="sb-toggle-row">
+        <div className="seo-toggle-flex1">
+          <p className="seo-toggle-label-sm">Send auto notifications to cleaner</p>
+        </div>
+        <div
+          onClick={() => isEditing && onChange(p => ({ ...p, cleaner_auto_notify: !p.cleaner_auto_notify }))}
+          className={`seo-toggle-track${fields.cleaner_auto_notify ? ' on' : ''}`}
+          style={!isEditing ? { opacity: 0.6, cursor: 'default' } : undefined}
+        >
+          <div className={`seo-toggle-thumb${fields.cleaner_auto_notify ? ' on' : ''}`} />
+        </div>
+      </div>
+      {fields.cleaner_auto_notify && (
+        <p style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: -4, marginBottom: 12 }}>
+          Sends a check-in/check-out reminder with the dates and guest count to the cleaner email above whenever a booking is confirmed.
+        </p>
+      )}
+
+      {/* AI Secret Key -- "is this something we can wire up later" -- placeholder
+          only for now, same disabled-button treatment as WebsiteSection's
+          Growth upgrade prompt. */}
+      <div className="sb-field-row" style={{ borderBottom: 'none', flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
+        <h4 className="sb-h4-grey">AI Secret Key</h4>
+        <p style={{ fontSize: '0.75rem', color: '#6b7280' }}>Let an AI agent run bookings, pricing and cleaner coordination for this property on your behalf.</p>
+        <button
+          type="button"
+          disabled
+          title="Not wired up yet"
+          style={{ fontSize: '0.85rem', fontWeight: 600, color: '#9ca3af', background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 8, padding: '8px 14px', cursor: 'not-allowed' }}
+        >
+          {hasTier2 ? 'Tier 2 — Coming Soon' : 'Tier 2'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// David/Claude 2026-10-25: "Promotion section ... closed for tier two
+// subscription at the minute but users will be able to see that we are
+// planning stuff." Visible, non-functional teaser -- no fields/state needed.
+function PromotionSection({ effectivePlan }: { effectivePlan?: string }) {
+  const hasTier2 = effectivePlan === 'growth' || effectivePlan === 'spotlight';
+  return (
+    <div style={{ paddingTop: 4, paddingBottom: 8 }}>
+      {/* David 2026-12-13: WiFi guest capture moved back to its own "WiFi"
+          nav tab -- it needs the sidebar's flat field-row design system
+          applied directly (see WifiGuestsPanel.tsx), not nested a level
+          deep inside another section. */}
+      <p style={{ fontSize: '0.8rem', color: '#6b7280', marginBottom: 12 }}>
+        Run discounts, last-minute deals and seasonal offers directly from your site. We're building this out now.
+      </p>
+      <div style={{ position: 'relative', border: '1px dashed #e5e7eb', borderRadius: 10, padding: 16, background: '#fafafa' }}>
+        <div style={{ filter: 'blur(3px)', opacity: 0.6, pointerEvents: 'none', userSelect: 'none' }}>
+          <div className="sb-field-row">
+            <h4 className="sb-h4-grey">Promo code</h4>
+            <p className="sb-field-value">SUMMER10</p>
+          </div>
+          <div className="sb-field-row" style={{ borderBottom: 'none' }}>
+            <h4 className="sb-h4-grey">Discount</h4>
+            <p className="sb-field-value">10% off, 3+ nights</p>
+          </div>
+        </div>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button
+            type="button"
+            disabled
+            title="Not wired up yet"
+            style={{ fontSize: '0.85rem', fontWeight: 600, color: '#9ca3af', background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 8, padding: '8px 14px', cursor: 'not-allowed' }}
+          >
+            {hasTier2 ? 'Tier 2 — Coming Soon' : 'Unlocks on Tier 2'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effectivePlan, customDomain, customDomainStatus, customDomainError }: {
   serverIp?: string | null;
   siteUrl?: string | null;
   websiteName?: string;
   propertySlug?: string;
   propertyId?: string;
   effectivePlan?: string;
+  customDomain?: string | null;
+  customDomainStatus?: string | null;
+  customDomainError?: string | null;
 }) {
   // Resolve property slug: prop > sessionStorage > websiteName
   const slug = propertySlug || sessionStorage.getItem('popup_website_name') || '';
@@ -465,12 +619,24 @@ function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effect
   const popupSiteUrl = sessionStorage.getItem('popup_site_url');
   const currentUrl = siteUrl || popupSiteUrl || (typeof window !== 'undefined' ? window.location.origin : null);
 
-  // Domain search URL — use live sessionStorage value if available (reflects live edits in popup)
+  // Domain search URL -- David/Claude 2026-12-12: was built from
+  // liveWebsiteName/websiteName, which can be a full human-readable title
+  // (or, for older properties, a raw "@handle" string) rather than a clean
+  // domain-shaped name. propertySlug is already a clean, URL-safe slug for
+  // every property, so it's the reliable source for "search Hostinger for
+  // this site's name" -- falls back to the old sessionStorage-based guess
+  // only if a slug genuinely isn't available yet.
   const liveWebsiteName = sessionStorage.getItem('popup_website_name') || websiteName || '';
-  const domainName = liveWebsiteName ? liveWebsiteName.replace(/^@+/, '').trim() + '.com' : '';
+  const domainBase = (propertySlug || liveWebsiteName.replace(/^@+/, '')).trim();
+  const domainName = domainBase ? domainBase + '.com' : '';
+  // David 2026-12-12 (round 3): "the hostinger link is still broken" --
+  // verified live: /domain-search now 404s outright. Hostinger renamed the
+  // path to /domain-name-search, which redirects straight to a results
+  // page with the search already executed (confirmed live for
+  // surfhousebaja.com -- shows "already taken" + alternative TLDs).
   const domainSearchUrl = domainName
-    ? `https://www.hostinger.com/domain-search?domain=${encodeURIComponent(domainName)}`
-    : 'https://www.hostinger.com/domain-search';
+    ? `https://www.hostinger.com/domain-name-search?domain=${encodeURIComponent(domainName)}`
+    : 'https://www.hostinger.com/domain-name-search';
 
   // David 2026-10-23: custom domains are a Growth/Spotlight feature, not
   // just "any paid plan" -- a Starter subscriber is still on the "first
@@ -490,6 +656,119 @@ function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effect
       Upgrade to Growth
     </button>
   );
+
+  // David/Claude 2026-12-12: connect-domain flow. Lets an admin point their
+  // own domain (e.g. surfhousebaja.com) at this property's site entirely
+  // from here -- see manage-custom-domain edge function for what actually
+  // happens (a Cloudflare zone + DNS records get created, and a generic
+  // router on the shared Hostinger origin maps the domain to this property
+  // by looking it up, no further server-side setup per domain ever again).
+  const [domainInput, setDomainInput] = useState('');
+  const [domainState, setDomainState] = useState<{
+    status: string | null;
+    name_servers?: string[];
+    error?: string | null;
+  } | null>(customDomain ? { status: customDomainStatus || null, error: customDomainError || null } : { status: null });
+  const [domainLoading, setDomainLoading] = useState(false);
+  const [domainActionError, setDomainActionError] = useState<string | null>(null);
+  const [connectedDomain, setConnectedDomain] = useState<string | null>(customDomain || null);
+  // David/Claude 2026-12-12 (round 5): "the check status button doesn't
+  // give you any feedback so you think it is broken" -- checkDomainStatus
+  // ran silently (no loading state, no confirmation of what it found), so
+  // pressing it when the status genuinely hadn't changed yet looked
+  // identical to it doing nothing at all. These two give it a visible
+  // in-flight state and a short-lived result message.
+  const [domainChecking, setDomainChecking] = useState(false);
+  const [domainCheckMessage, setDomainCheckMessage] = useState<string | null>(null);
+
+  const callDomainFn = async (action: 'connect' | 'status' | 'disconnect', extra: Record<string, unknown> = {}) => {
+    if (!propertyId) throw new Error('No property loaded yet');
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const res = await fetch(`${supabaseUrl}/functions/v1/manage-custom-domain`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${anonKey}` },
+      body: JSON.stringify({ action, property_id: propertyId, ...extra }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Something went wrong');
+    return data;
+  };
+
+  const checkDomainStatus = async (opts: { manual?: boolean } = {}) => {
+    const manual = opts.manual ?? false;
+    if (manual) {
+      setDomainChecking(true);
+      setDomainCheckMessage(null);
+    }
+    try {
+      const data = await callDomainFn('status');
+      setDomainState(data);
+      if (manual) {
+        setDomainCheckMessage(
+          data.status === 'active'
+            ? 'Now live!'
+            : data.status === 'error'
+            ? (data.error || 'Something went wrong.')
+            : 'Still waiting on DNS — checked just now.'
+        );
+      }
+    } catch (err: any) {
+      // Background (non-manual) checks fail quietly -- keep whatever we
+      // last knew. A manual press surfaces it instead, since that's the
+      // whole point of pressing the button.
+      if (manual) setDomainCheckMessage(err.message || "Couldn't check status right now.");
+    } finally {
+      if (manual) setDomainChecking(false);
+    }
+  };
+
+  // Pick up a live status (and the nameservers, which aren't stored in the
+  // DB) whenever a connected domain for a different property scrolls into
+  // view -- the state above only seeds the first paint.
+  useEffect(() => {
+    if (propertyId && customDomain) {
+      checkDomainStatus();
+    } else {
+      setDomainState({ status: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propertyId, customDomain]);
+
+  const handleConnectDomain = async () => {
+    setDomainActionError(null);
+    if (!domainInput.trim()) {
+      setDomainActionError('Enter a domain first, e.g. yourdomain.com');
+      return;
+    }
+    setDomainLoading(true);
+    try {
+      const data = await callDomainFn('connect', { domain: domainInput.trim() });
+      setDomainState(data);
+      setConnectedDomain(data.domain || domainInput.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, ''));
+      setDomainInput('');
+    } catch (err: any) {
+      setDomainActionError(err.message || 'Could not connect that domain');
+    } finally {
+      setDomainLoading(false);
+    }
+  };
+
+  const handleDisconnectDomain = async () => {
+    if (!window.confirm('Disconnect this domain? Visitors will need to use your propbook.pro link until you reconnect it.')) return;
+    setDomainLoading(true);
+    setDomainActionError(null);
+    try {
+      await callDomainFn('disconnect');
+      setDomainState({ status: null });
+      setConnectedDomain(null);
+    } catch (err: any) {
+      setDomainActionError(err.message || 'Could not disconnect');
+    } finally {
+      setDomainLoading(false);
+    }
+  };
+
   return (
     <div style={{ paddingTop: 4 }}>
       {/* 0. Website Name */}
@@ -500,9 +779,11 @@ function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effect
         </p>
       </div>
 
-      {/* 0b. Website Database ID (was "Property Database ID") */}
+      {/* 0b. Database ID (was "Property Database ID", then "Website
+          Database ID" -- David 2026-12-12: shortened to just "Database
+          ID") */}
       <div style={{ marginBottom: 16 }}>
-        <h4 className="sb-h4-grey">Website Database ID</h4>
+        <h4 className="sb-h4-grey">Database ID</h4>
         {propertyId ? (
           <code style={{ fontSize: '0.75rem', color: '#111827', background: '#f3f4f6', padding: '2px 6px', borderRadius: 4, fontFamily: 'ui-monospace, monospace' }}>{propertyId}</code>
         ) : (
@@ -524,7 +805,7 @@ function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effect
       {/* "Website hosting" (Y/N badge) and "File Path On Server" removed --
           David 2026-10-23: redundant with Website Files Location above. */}
 
-      {/* 2. Get a custom domain */}
+      {/* 2. Get a custom domain -- link out to buy one, same as before */}
       <div style={{ marginBottom: 16 }}>
         <h4 className="sb-h4-grey">Get a custom domain</h4>
         {hasCustomDomainAccess
@@ -532,14 +813,130 @@ function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effect
           : upgradeButton}
       </div>
 
-      {/* 3. Custom Domain DNS (was "Point your custom domain DNS here") --
-          David 2026-10-23: hidden entirely until there's a Growth/Spotlight
-          subscription to show instructions for, instead of repeating the
-          upgrade button a second time. */}
+      {/* 3. Connect a custom domain -- David/Claude 2026-12-12: real
+          connect/status/disconnect flow, replacing the old static
+          "deploy to Hostinger first" placeholder text. Still gated behind
+          Growth/Spotlight, same as before. */}
       {hasCustomDomainAccess && (
         <div style={{ marginBottom: 16 }}>
-          <h4 className="sb-h4-grey">Custom Domain DNS</h4>
-          <p style={{ fontSize: '0.8rem', color: '#374151', lineHeight: 1.5 }}>Deploy to Hostinger first to get your server IP. Use cname.propbook.pro as a temporary CNAME target.</p>
+          <h4 className="sb-h4-grey">Connect your domain</h4>
+
+          {/* David 2026-12-12 (round 3): "no reason for a yellow box...
+              the only colors you should be using beyond black text on
+              white is the val-col... don't even put the section in a box.
+              Do not use bold text unless it's for the heading of the
+              sidebar sections." Rebuilt flat: no background/border boxes,
+              no bold, no status colors other than var(--brand) -- matches
+              the plain field-label/field-value rhythm used by the rest of
+              this component (Website name, Database ID, etc). */}
+          {domainActionError && (
+            <p style={{ fontSize: '0.8rem', color: '#000', marginBottom: 6 }}>{domainActionError}</p>
+          )}
+
+          {!connectedDomain ? (
+            <>
+              <p style={{ fontSize: '0.78rem', color: '#6b7280', lineHeight: 1.5, marginBottom: 8 }}>
+                Once you have a domain enter it below and we give you two nameserver values to enter into your domain register so it points to your site.
+              </p>
+              {/* David 2026-12-12 (round 3): "the input field and the
+                  top of the button are not lined up... use the same css
+                  styles... never just make up an element styling." The
+                  landing page's hero input+button row solves this the same
+                  way: align-items: stretch (not flex-start) so both
+                  controls take the row's full height instead of being
+                  top-aligned at two different natural heights, plus
+                  matching vertical padding/border so that height is the
+                  same to begin with. */}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                <input
+                  type="text"
+                  value={domainInput}
+                  onChange={(e) => setDomainInput(e.target.value)}
+                  placeholder="yourdomain.com"
+                  disabled={domainLoading}
+                  className="sb-input"
+                  style={{ flex: 1, margin: 0 }}
+                />
+                <button
+                  type="button"
+                  onClick={handleConnectDomain}
+                  disabled={domainLoading}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.85rem',
+                    color: 'var(--brand)',
+                    background: 'transparent',
+                    border: '1px solid var(--brand)',
+                    borderRadius: 6,
+                    padding: '0 14px',
+                    /* .sb-input carries `margin: 2px 0 !important`, which an
+                       inline style can never beat -- matching that same
+                       2px here is what actually makes the two boxes line
+                       up under align-items:stretch (round 3's fix got the
+                       stretch right but missed this). */
+                    margin: '2px 0',
+                    whiteSpace: 'nowrap',
+                    cursor: domainLoading ? 'not-allowed' : 'pointer',
+                    opacity: domainLoading ? 0.55 : 1,
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  {domainLoading ? 'Connecting…' : 'Connect'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p style={{ fontSize: '0.85rem', color: '#111827', wordBreak: 'break-all', marginBottom: 6 }}>{connectedDomain}</p>
+
+              {domainState?.status === 'active' && (
+                <p style={{ fontSize: '0.8rem', color: 'var(--brand)', margin: '2px 0 8px' }}>Live — points to this site</p>
+              )}
+
+              {(domainState?.status === 'pending_dns' || domainState?.status === 'connecting') && (
+                <>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--brand)', margin: '2px 0 6px' }}>Waiting on DNS — one step left</p>
+                  <p style={{ fontSize: '0.78rem', color: '#6b7280', lineHeight: 1.5, marginBottom: 6 }}>
+                    Copy these two nameservers into {connectedDomain}'s registrar (where you bought/manage the domain — not here):
+                  </p>
+                  {(domainState.name_servers || []).map((ns) => (
+                    <p key={ns} style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.8rem', color: '#111827', margin: '0 0 4px' }}>{ns}</p>
+                  ))}
+                  <p style={{ fontSize: '0.72rem', color: '#6b7280', lineHeight: 1.5, margin: '4px 0 8px' }}>
+                    Wait 24 hours for it to update — nothing else to set up.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => checkDomainStatus({ manual: true })}
+                    disabled={domainLoading || domainChecking}
+                    style={{ fontSize: '0.78rem', color: 'var(--brand)', background: 'transparent', border: '1px solid var(--brand)', borderRadius: 8, padding: '6px 12px', marginRight: 10, cursor: (domainLoading || domainChecking) ? 'not-allowed' : 'pointer' }}
+                  >
+                    {domainChecking ? 'Checking…' : 'Check status'}
+                  </button>
+                  {domainCheckMessage && (
+                    <p style={{ fontSize: '0.78rem', color: '#6b7280', margin: '6px 0 0' }}>{domainCheckMessage}</p>
+                  )}
+                </>
+              )}
+
+              {domainState?.status === 'error' && (
+                <p style={{ fontSize: '0.8rem', color: '#000', margin: '2px 0 8px' }}>
+                  {domainState.error || 'Something went wrong connecting this domain.'}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleDisconnectDomain}
+                disabled={domainLoading}
+                style={{ fontSize: '0.78rem', color: '#000', background: 'transparent', border: '1px solid rgba(0,0,0,0.2)', borderRadius: 8, padding: '6px 12px', cursor: domainLoading ? 'not-allowed' : 'pointer', marginTop: 8 }}
+              >
+                Disconnect
+              </button>
+            </>
+          )}
         </div>
       )}
 
@@ -722,14 +1119,19 @@ function ContactSection({ user, isEditing, fields, onChange, userProperties, act
 function BankingSection({ connectData, connectLoading, connectOnboarding, payoutLoading, payoutSuccess, onOnboard, onRequestPayout }: {
   connectData: StripeConnectData | null; connectLoading: boolean;
   connectOnboarding: boolean; payoutLoading: boolean; payoutSuccess: boolean;
-  onOnboard: () => void; onRequestPayout: () => void;
+  onOnboard: (country?: string) => void; onRequestPayout: () => void;
 }) {
   // David 2026-10-20: this "Test mode" block below used to show unconditionally, so a
   // live guest onboarding their real bank account would see "Use test card 4242..." --
   // gated the same way StripeConnectSetup.tsx already does, off the publishable key's
   // pk_test_/pk_live_ prefix, so it disappears on its own once live keys are swapped in.
   const isTestMode = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '').startsWith('pk_test_');
-  const fmt = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // David/Claude 2026-10-24: this was hardcoded to "$"/en-US, which would have
+  // mislabeled a UK host's GBP balance as dollars. Uses the account's real
+  // settlement currency (now returned by stripe-connect's GET) via Intl so the
+  // symbol/format is correct for whichever country the host onboarded as.
+  const fmt = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: (connectData?.currency || 'usd').toUpperCase() }).format(cents / 100);
+  const [onboardCountry, setOnboardCountry] = useState('US');
   // The 2% platform fee is already collected at booking time (application_fee_amount on
   // the destination charge), so a connected account's available_balance here is already
   // net of it. This used to deduct a SECOND 2% for display (matching a now-fixed backend
@@ -768,9 +1170,19 @@ function BankingSection({ connectData, connectLoading, connectOnboarding, payout
                     charges are still disabled. */}
                 {!connectData.charges_enabled && (
                   <div className="pl-7 pt-1">
-                    <button onClick={onOnboard} disabled={connectOnboarding} className="text-xs font-semibold text-red-700 underline disabled:opacity-50">{connectOnboarding ? 'Redirecting...' : 'Finish Verification'}</button>
+                    <button onClick={() => onOnboard()} disabled={connectOnboarding} className="text-xs font-semibold text-red-700 underline disabled:opacity-50">{connectOnboarding ? 'Redirecting...' : 'Finish Verification'}</button>
                   </div>
                 )}
+                {/* David 2026-10-24: "add the text link to change payout bank account" --
+                    reuses onOnboard itself. With an account_id already set, the
+                    create_account_link call in stripe-connect/index.ts skips account
+                    creation and just issues a fresh Stripe-hosted onboarding link for
+                    the EXISTING account, which is also where Stripe lets the account
+                    holder update their linked bank account -- no separate backend
+                    action needed. */}
+                <div className="pl-7 pt-1">
+                  <button onClick={() => onOnboard()} disabled={connectOnboarding} className="text-xs font-semibold text-gray-500 underline disabled:opacity-50">{connectOnboarding ? 'Redirecting...' : 'Change payout bank account'}</button>
+                </div>
               </div>
             ) : connectData.account_id && !connectData.details_submitted ? (
               /* ⚠️ Setup in progress */
@@ -781,7 +1193,7 @@ function BankingSection({ connectData, connectLoading, connectOnboarding, payout
                 </div>
                 <p className="text-xs text-gray-500 pl-7">Stripe onboarding not yet complete. You can still receive bookings while you finish setup.</p>
                 <div className="pl-7 mt-1">
-                  <button onClick={onOnboard} disabled={connectOnboarding} className="text-xs font-semibold text-green-700 underline disabled:opacity-50">{connectOnboarding ? 'Redirecting...' : 'Continue Stripe Setup'}</button>
+                  <button onClick={() => onOnboard()} disabled={connectOnboarding} className="text-xs font-semibold text-green-700 underline disabled:opacity-50">{connectOnboarding ? 'Redirecting...' : 'Continue Stripe Setup'}</button>
                 </div>
               </div>
             ) : null}
@@ -804,19 +1216,37 @@ function BankingSection({ connectData, connectLoading, connectOnboarding, payout
               </>
             )}
             {!connectData.details_submitted && (
-              <button onClick={onOnboard} disabled={connectOnboarding} className="w-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-lg py-2 disabled:opacity-50">{connectOnboarding ? 'Redirecting...' : 'Complete Account Setup'}</button>
+              <button onClick={() => onOnboard()} disabled={connectOnboarding} className="w-full border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-lg py-2 disabled:opacity-50">{connectOnboarding ? 'Redirecting...' : 'Complete Account Setup'}</button>
             )}
           </div>
         ) : connectLoading ? <Loader /> : (
           <div className="space-y-3">
-            <p className="text-sm text-gray-600">Connect a Stripe account to receive payouts when guests book your property. We take a 2% platform fee on each payout.</p>
+            <p className="text-sm text-gray-600">Connect your payout bank account.</p>
+            {/* David/Claude 2026-10-24: country is permanent once the Stripe account is
+                created, so it has to be picked here, before "Set Up Payout Account" --
+                see SUPPORTED_ACCOUNT_COUNTRIES in stripe-connect/index.ts. */}
+            <div>
+              <p className="text-xs font-semibold text-gray-500 mb-1.5">Payout country</p>
+              <div className="grid grid-cols-2 gap-2">
+                {PAYOUT_COUNTRIES.map(c => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => setOnboardCountry(c.code)}
+                    className={`text-sm font-medium rounded-lg py-2 border transition-colors ${onboardCountry === c.code ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+                  >
+                    {c.flag} {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {isTestMode && (
               <div className="bg-blue-50 rounded-lg p-3">
                 <p className="text-xs font-semibold text-gray-700 mb-1">Test mode</p>
                 <p className="text-xs text-gray-500">Use test card <span className="font-mono font-bold">4242 4242 4242 4242</span> during onboarding.</p>
               </div>
             )}
-            <button onClick={onOnboard} disabled={connectOnboarding} className="w-full bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold rounded-lg py-2.5 disabled:opacity-50 flex items-center justify-center gap-2">
+            <button onClick={() => onOnboard(onboardCountry)} disabled={connectOnboarding} className="w-full bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold rounded-lg py-2.5 disabled:opacity-50 flex items-center justify-center gap-2">
               <CreditCard className="h-4 w-4" />{connectOnboarding ? 'Redirecting to Stripe...' : 'Set Up Payout Account'}
             </button>
           </div>
@@ -988,7 +1418,7 @@ interface AdminSidebarProps {
   setShowGetSite?: (v: boolean) => void;
 }
 
-type Section = 'bookings' | 'property' | 'edit' | 'website' | 'seo' | 'contact' | 'banking' | 'subscription';
+type Section = 'bookings' | 'property' | 'management' | 'edit' | 'website' | 'wifi' | 'seo' | 'contact' | 'banking' | 'promotion' | 'subscription';
 
 interface NextBooking {
   guestName: string; location: string; guestCount: number; nights: number;
@@ -1132,7 +1562,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
   const [subLoading, setSubLoading] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
 
-  const [propFields, setPropFields] = useState({ title: '', property_headline: '', property_intro: '', address: '', latitude: '', longitude: '', location_type: 'coordinates' as 'address' | 'coordinates', bedrooms: '', beds: '', baths: '', max_guests: '' });
+  const [propFields, setPropFields] = useState({ title: '', property_headline: '', property_intro: '', address: '', latitude: '', longitude: '', location_type: 'coordinates' as 'address' | 'coordinates', bedrooms: '', beds: '', baths: '', max_guests: '', price_per_night: '', weekend_price: '', cleaning_fee: '', cleaner_email: '', cleaner_auto_notify: false });
   // Load AI/SEO file toggle defaults from sessionStorage (persisted across sessions)
   const getDefaultSeoFields = () => {
     try {
@@ -1313,7 +1743,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
         // while the admin is actively typing in one of these fields -- see isEditingRef
         // comment above. Only apply fresh DB values when not mid-edit.
         if (!isEditingRef.current) {
-        setPropFields({ title: pd.name || pd.title || '', property_headline: pd.property_headline || od?.property_headline || '', property_intro: pd.property_intro || '', address: pd.address || '', latitude: pd.latitude?.toString() || '', longitude: pd.longitude?.toString() || '', location_type: (pd.location_type as 'address' | 'coordinates') || 'coordinates', bedrooms: pd.bedrooms?.toString() || '', beds: pd.beds?.toString() || '', baths: pd.bathrooms?.toString() || '', max_guests: pd.max_guests?.toString() || '' });
+        setPropFields({ title: pd.name || pd.title || '', property_headline: pd.property_headline || od?.property_headline || '', property_intro: pd.property_intro || '', address: pd.address || '', latitude: pd.latitude?.toString() || '', longitude: pd.longitude?.toString() || '', location_type: (pd.location_type as 'address' | 'coordinates') || 'coordinates', bedrooms: pd.bedrooms?.toString() || '', beds: pd.beds?.toString() || '', baths: pd.bathrooms?.toString() || '', max_guests: pd.max_guests?.toString() || '', price_per_night: pd.price_per_night?.toString() || '', weekend_price: pd.weekend_price?.toString() || '', cleaning_fee: pd.cleaning_fee?.toString() || '', cleaner_email: pd.cleaner_email || '', cleaner_auto_notify: !!pd.cleaner_auto_notify });
         }
         // David (item 11): SEO section should pull its page title / meta
         // description from the website name and property description when
@@ -1446,6 +1876,17 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
     return () => window.removeEventListener('stripe-connect-updated', handler);
   }, []);
 
+  // David 2026-10-27: SiteDeletionBanner.tsx (mounted on CustomerSite.tsx,
+  // a separate React subtree from this sidebar) dispatches this once when
+  // an owner views their own site during the post-cancellation countdown,
+  // so they land straight on the Subscription section instead of having
+  // to find it themselves.
+  useEffect(() => {
+    const handler = () => setOpenSection('subscription');
+    window.addEventListener('open-subscription-section', handler);
+    return () => window.removeEventListener('open-subscription-section', handler);
+  }, []);
+
   // ── RETURN FROM STRIPE CHECKOUT ───────────────────────────────────────
   // Detect ?paid=true in URL (appended by stripe-subscription success_url)
   // and refresh subscription state so sidebar reflects the active plan.
@@ -1507,6 +1948,21 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
     }
   }, []);
 
+  // David/Claude 2026-10-25: other half of the price sync described above --
+  // if the hero-overlay price input (ImageGallery.tsx) saves first, pick up
+  // its new value here too so the Management section field stays current
+  // without needing a reload or re-running loadData().
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const price = (e as CustomEvent).detail?.price_per_night;
+      if (typeof price === 'number' && !isEditingRef.current) {
+        setPropFields(p => ({ ...p, price_per_night: price.toString() }));
+      }
+    };
+    window.addEventListener('property-price-updated', handler);
+    return () => window.removeEventListener('property-price-updated', handler);
+  }, []);
+
   // Broadcast Stripe account_id to popup whenever connectData is loaded/updated
   useEffect(() => {
     if (connectData?.account_id) {
@@ -1530,11 +1986,13 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
     } catch (err) { console.error(err); } finally { setSubLoading(false); }
   };
 
-  const handleConnectOnboard = async () => {
+  const handleConnectOnboard = async (country?: string) => {
     setConnectOnboarding(true);
     try {
       const session = await getSession();
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/stripe-connect`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'create_account_link', return_url: window.location.href }) });
+      // `country` only matters the first time (new account creation) -- see
+      // stripe-connect/index.ts, which ignores it once an account exists.
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/stripe-connect`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'create_account_link', return_url: window.location.href, country }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       window.location.href = data.url;
@@ -1610,6 +2068,12 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
             beds: propFields.beds ? parseInt(propFields.beds) : null,
             bathrooms: propFields.baths ? parseInt(propFields.baths) : null,
             max_guests: propFields.max_guests ? parseInt(propFields.max_guests) : null,
+            // David/Claude 2026-10-25: Management sidebar section fields.
+            price_per_night: propFields.price_per_night !== '' ? parseFloat(propFields.price_per_night) : null,
+            weekend_price: propFields.weekend_price !== '' ? parseFloat(propFields.weekend_price) : null,
+            cleaning_fee: propFields.cleaning_fee !== '' ? parseFloat(propFields.cleaning_fee) : null,
+            cleaner_email: propFields.cleaner_email || null,
+            cleaner_auto_notify: propFields.cleaner_auto_notify,
             meta_description: seoFields.meta_description || null,
             og_image_url: seoFields.og_image_url || null,
             google_business_url: seoFields.google_business_url || null,
@@ -1627,6 +2091,18 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
           }
           throw new Error(updateResult.error || `HTTP ${updateRes.status}`);
         }
+
+        // David/Claude 2026-10-25: "connect [the Management price field] to [the
+        // hero-overlay price input] so the two inputs share the same value."
+        // ImageGallery.tsx lives in a different React subtree (mounted by
+        // Home.tsx/CustomerSite.tsx, not by AdminSidebarBundle), so there's no
+        // shared parent state to lift -- broadcasting via CustomEvent matches
+        // this codebase's existing cross-component sync pattern (see
+        // 'stripe-connect-updated' above). ImageGallery listens for this and
+        // updates its own editPrice state immediately, no reload needed.
+        window.dispatchEvent(new CustomEvent('property-price-updated', {
+          detail: { price_per_night: propFields.price_per_night !== '' ? parseFloat(propFields.price_per_night) : 0 },
+        }));
 
         // Note: properties table is updated by the update-property edge function above (service role key, bypasses RLS).
         // The direct supabase.update above was overwriting property_headline with '' on every save — removed.
@@ -1885,6 +2361,11 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
             console.error('Failed to send approval email:', err));
           EmailNotificationService.sendIdRequestEmail(emailData).catch(err =>
             console.error('Failed to send ID request email:', err));
+          // David/Claude 2026-10-25: cleaner auto-notification, gated inside
+          // sendCleanerNotificationEmail itself on the Management section's
+          // toggle + a cleaner email being set.
+          EmailNotificationService.sendCleanerNotificationEmail(emailData).catch(err =>
+            console.error('Failed to send cleaner notification email:', err));
         } else {
           EmailNotificationService.sendBookingDenialEmail({ ...emailData, denialReason: reason }).catch(err =>
             console.error('Failed to send denial email:', err));
@@ -1918,10 +2399,13 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
   const navItems: { key: Section; label: string }[] = canManageProperty
     ? [
         { key: 'property', label: 'Property' },
+        { key: 'management', label: 'Management' },
         { key: 'website', label: 'Website' },
+        { key: 'wifi', label: 'Guestlist' },
         { key: 'seo', label: 'SEO' },
         { key: 'contact', label: 'Contact' },
         { key: 'banking', label: 'Banking' },
+        { key: 'promotion', label: 'Promotion' },
         { key: 'subscription', label: 'Subscription' },
       ]
     : [
@@ -2247,10 +2731,13 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
                 {openSection === key && (
                   <div className="sb-section-body">
                     {key === 'property' && <PropertySection property={property ?? sidebarPropertyDataRef.current} imageCount={(property ?? sidebarPropertyDataRef.current)?.images?.length ?? propFields.bedrooms ? imageCount : 0} isEditing={isEditing} fields={propFields} onChange={setPropFields} />}
-                    {key === 'website' && <WebsiteSection serverIp={property?.server_ip ?? sidebarPropertyDataRef.current?.server_ip} siteUrl={property?.site_url ?? sidebarPropertyDataRef.current?.site_url} websiteName={property?.name ?? sidebarPropertyDataRef.current?.name ?? property?.title ?? sidebarPropertyDataRef.current?.title} propertySlug={property?.slug ?? sidebarPropertyDataRef.current?.slug} propertyId={property?.id ?? sidebarPropertyDataRef.current?.id} effectivePlan={effectivePlan} />}
+                    {key === 'management' && <ManagementSection isEditing={isEditing} fields={propFields} onChange={setPropFields} effectivePlan={effectivePlan} />}
+                    {key === 'website' && <WebsiteSection serverIp={property?.server_ip ?? sidebarPropertyDataRef.current?.server_ip} siteUrl={property?.site_url ?? sidebarPropertyDataRef.current?.site_url} websiteName={property?.name ?? sidebarPropertyDataRef.current?.name ?? property?.title ?? sidebarPropertyDataRef.current?.title} propertySlug={property?.slug ?? sidebarPropertyDataRef.current?.slug} propertyId={property?.id ?? sidebarPropertyDataRef.current?.id} effectivePlan={effectivePlan} customDomain={property?.custom_domain ?? sidebarPropertyDataRef.current?.custom_domain} customDomainStatus={property?.custom_domain_status ?? sidebarPropertyDataRef.current?.custom_domain_status} customDomainError={property?.custom_domain_error ?? sidebarPropertyDataRef.current?.custom_domain_error} />}
+                    {key === 'wifi' && <WifiGuestsPanel property={property ?? sidebarPropertyDataRef.current} />}
                     {key === 'seo' && <SeoSection fields={seoFields} onChange={setSeoFields} images={property?.images ?? sidebarPropertyDataRef.current?.images} isEditing={isEditing} />}
                     {key === 'contact' && <ContactSection user={displayUser} isEditing={isEditing} fields={contactFields} onChange={setContactFields} userProperties={userProperties} activeProperty={activeProperty} showPropertySwitcher={showPropertySwitcher} setShowPropertySwitcher={setShowPropertySwitcher} handleSwitchProperty={handleSwitchProperty} />}
                     {key === 'banking' && <BankingSection connectData={connectData} connectLoading={connectLoading} connectOnboarding={connectOnboarding} payoutLoading={payoutLoading} payoutSuccess={payoutSuccess} onOnboard={handleConnectOnboard} onRequestPayout={handleRequestPayout} />}
+                    {key === 'promotion' && <PromotionSection effectivePlan={effectivePlan} />}
                     {key === 'subscription' && <SubscriptionSection
                       subscription={subscriptionData || (hasSubscription ? { id: '', status: profileSubStatus as 'active' | 'trialing', plan: effectivePlan || 'starter', amount: 0, interval: '', current_period_end: null, cancel_at_period_end: false } : null)}
                       loading={subLoading} checkoutLoading={checkoutLoading} onSubscribe={handleSubscribeCheckout} />}

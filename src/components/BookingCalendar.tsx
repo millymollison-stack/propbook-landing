@@ -27,9 +27,20 @@ interface BookingCalendarProps {
   bookings: Booking[];
   blockedDates: BlockedDate[];
   propertyId: string;
-  property: { id: string; title: string };
+  // David/Claude 2026-10-25: weekend_price/cleaning_fee read straight off the
+  // property prop (full Property object, just narrowly typed here before)
+  // rather than threading two more top-level props through Home.tsx/
+  // CustomerSite.tsx -- see calculateTotalPrice below.
+  property: { id: string; title: string; weekend_price?: number | null; cleaning_fee?: number | null };
   pricePerNight: number;
   maxGuests: number;
+  // David 2026-10-27: "blocks interactions for guests" during a property's
+  // 30-day post-cancellation deletion countdown -- CustomerSite.tsx/Home.tsx
+  // pass this when property.scheduled_deletion_at is set, in the future,
+  // and the viewer isn't the owner. Short-circuits the whole component to a
+  // calm notice instead of trying to thread a disabled state through every
+  // handler (date select, block dates, submit) -- fewer places to miss.
+  bookingsBlocked?: boolean;
   onBookingSubmit: (booking: {
     start_date: string;
     end_date: string;
@@ -58,7 +69,8 @@ export function BookingCalendar({
   propertyId,
   property,
   pricePerNight,
-  maxGuests
+  maxGuests,
+  bookingsBlocked
 }: BookingCalendarProps) {
   const [numberOfMonths, setNumberOfMonths] = useState(1);
   const [selected, setSelected] = useState<DateRange | undefined>();
@@ -75,6 +87,34 @@ export function BookingCalendar({
   const [bookingAmount, setBookingAmount] = useState(0);
   const [bookingDates, setBookingDates] = useState<{ from: Date; to: Date } | null>(null);
   const [liabilityAccepted, setLiabilityAccepted] = useState(false);
+  // David/Claude 2026-10-26: "didn't see any cleaning fee added to the
+  // booking either, it's set to $50" -- root cause was that the `property`
+  // prop here can still be CustomerSite.tsx's baked window.__PROPERTY_DATA__
+  // snapshot (generated at publish time, before weekend_price/cleaning_fee
+  // existed on this property) for however long it takes that page's own
+  // background "correction" fetch to land and merge the live columns in --
+  // a real race on a guest who opens the calendar and books fast. Rather
+  // than depend on that unrelated page ever finishing in time, fetch the
+  // three pricing fields straight from `properties` ourselves as soon as
+  // this component mounts, and prefer these over the possibly-stale prop
+  // values everywhere a price actually gets calculated or charged.
+  const [freshPricing, setFreshPricing] = useState<{ price_per_night: number | null; weekend_price: number | null; cleaning_fee: number | null } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    supabase.from('properties').select('price_per_night, weekend_price, cleaning_fee').eq('id', propertyId).maybeSingle()
+      .then(({ data, error: fetchErr }) => {
+        if (cancelled || fetchErr || !data) return;
+        setFreshPricing({
+          price_per_night: data.price_per_night != null ? Number(data.price_per_night) : null,
+          weekend_price: data.weekend_price != null ? Number(data.weekend_price) : null,
+          cleaning_fee: data.cleaning_fee != null ? Number(data.cleaning_fee) : null,
+        });
+      }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [propertyId]);
+  const effectivePricePerNight = freshPricing?.price_per_night ?? pricePerNight;
+  const effectiveWeekendPrice = freshPricing ? freshPricing.weekend_price : property.weekend_price;
+  const effectiveCleaningFee = freshPricing ? freshPricing.cleaning_fee : property.cleaning_fee;
   const authTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { user } = useAuth();
@@ -88,26 +128,50 @@ export function BookingCalendar({
   // calendar updates immediately, regardless of whether/when the parent refetches.
   const [localBookings, setLocalBookings] = useState<Booking[]>([]);
 
+  // David/Claude 2026-12-09: "I blocked dates as admin and it didn't work" --
+  // it DID work (confirmed 5 duplicate inserts in the DB from repeated
+  // clicking), the UI just never showed anything happened: no success
+  // message, no error surfaced in this section either, and `blockedDates` is
+  // a prop the parent never refetches -- so a real admin had no way to tell
+  // a block succeeded short of reloading the page, and kept re-clicking.
+  // Same fix pattern as localBookings above: merge new blocks in locally so
+  // the calendar greys them out immediately, regardless of the parent prop.
+  const [localBlockedDates, setLocalBlockedDates] = useState<BlockedDate[]>([]);
+  const [blockSuccess, setBlockSuccess] = useState(false);
+
+  // David/Claude 2026-12-13: clicking a blocked (grey) date now shows a
+  // popup with the reason it was blocked, plus an admin-only "Unblock"
+  // link -- fixes "I blocked the wrong date and can't unblock it". Lists
+  // every blocked_dates row covering that day (not just the first) since
+  // the 2026-12-09 duplicate-insert bug above can leave more than one row
+  // covering the same date.
+  const [blockedPopup, setBlockedPopup] = useState<BlockedDate[] | null>(null);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
+  const [unblockError, setUnblockError] = useState<string | null>(null);
+  const [removedBlockedIds, setRemovedBlockedIds] = useState<Set<string>>(new Set());
+
   useEffect(() => {
     loadAdminProfile();
-  }, []);
+  }, [property.id]);
 
   const loadAdminProfile = async () => {
     try {
-      // Public view — see David 2026-09-22 RLS lockdown, the full `profiles`
-      // table is no longer publicly readable (it exposed every user's email,
-      // phone and Stripe fields platform-wide).
-      const { data: adminUsers, error } = await supabase
-        .from('host_contact')
+      // David/Claude 2026-10-24: this used to query `host_contact` filtered only
+      // by role='admin' with no property scoping -- on a platform with more than
+      // one admin-role profile it just grabbed whichever sorted first and showed
+      // THAT as "your host" regardless of which property this booking is for.
+      // Fixed to look up the actual owner of THIS property via the
+      // property_host_contact view (properties.owner_id join profiles).
+      const { data: hostProfile, error } = await supabase
+        .from('property_host_contact')
         .select('*')
-        .eq('role', 'admin')
-        .limit(1)
+        .eq('property_id', property.id)
         .single();
 
       if (error) throw error;
-      setAdminProfile(adminUsers);
+      setAdminProfile(hostProfile);
     } catch (err) {
-      console.error('Failed to load admin profile:', err);
+      console.error('Failed to load host profile:', err);
     }
   };
 
@@ -148,7 +212,12 @@ export function BookingCalendar({
       to: parseISO(booking.end_date)
     }));
 
-  const blockedRanges = blockedDates.map(blocked => ({
+  const allBlockedDates = (localBlockedDates.length
+    ? [...blockedDates, ...localBlockedDates.filter(lb => !blockedDates.some(b => b.id === lb.id))]
+    : blockedDates
+  ).filter(b => !removedBlockedIds.has(b.id));
+
+  const blockedRanges = allBlockedDates.map(blocked => ({
     from: parseISO(blocked.start_date),
     to: parseISO(blocked.end_date)
   }));
@@ -177,12 +246,34 @@ export function BookingCalendar({
     selected: { backgroundColor: '#3B82F6', color: '#FFFFFF', fontWeight: 600 }
   };
 
+  // David/Claude 2026-10-25: weekend_price (set in the Management sidebar
+  // section) overrides price_per_night for Friday & Saturday nights, and
+  // cleaning_fee is added once per booking, not per night -- "Add the
+  // cleaning fee once to all booking prices." Shared by calculateTotalPrice
+  // and the Confirm Booking breakdown below so they can never disagree.
+  const getNightsBreakdown = () => {
+    if (!selected?.from || !selected?.to) return { regularNights: 0, weekendNights: 0, totalNights: 0 };
+    const totalNights = Math.ceil((selected.to.getTime() - selected.from.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    const hasWeekendPrice = !!effectiveWeekendPrice;
+    if (!hasWeekendPrice) return { regularNights: totalNights, weekendNights: 0, totalNights };
+    let weekendNights = 0;
+    const cursor = new Date(selected.from);
+    for (let i = 0; i < totalNights; i++) {
+      const dow = cursor.getDay(); // 5 = Friday, 6 = Saturday
+      if (dow === 5 || dow === 6) weekendNights++;
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return { regularNights: totalNights - weekendNights, weekendNights, totalNights };
+  };
+
   const calculateTotalPrice = () => {
     if (!selected?.from || !selected?.to) return 0;
-    const days = Math.ceil((selected.to.getTime() - selected.from.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-    const basePrice = days * pricePerNight;
+    const { regularNights, weekendNights } = getNightsBreakdown();
+    const weekendPrice = effectiveWeekendPrice || effectivePricePerNight;
+    const basePrice = (regularNights * effectivePricePerNight) + (weekendNights * weekendPrice);
     const guestFee = guestCount > 2 ? (guestCount - 2) * 10 : 0;
-    return basePrice + guestFee;
+    const cleaningFee = effectiveCleaningFee || 0;
+    return basePrice + guestFee + cleaningFee;
   };
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
@@ -351,24 +442,67 @@ export function BookingCalendar({
     }
   };
 
+  // Finds every blocked_dates row (not just the first) covering a given
+  // calendar day, so the popup can surface duplicates to unblock
+  // individually.
+  const findBlockedDatesForDay = (day: Date): BlockedDate[] => {
+    const d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+    return allBlockedDates.filter(b => {
+      const s = parseISO(b.start_date);
+      const e = parseISO(b.end_date);
+      const sd = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+      const ed = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+      return d >= sd && d <= ed;
+    });
+  };
+
+  const handleUnblockDates = async (blockedId: string) => {
+    setUnblockingId(blockedId);
+    setUnblockError(null);
+    try {
+      const { error: deleteError } = await supabase.from('blocked_dates').delete().eq('id', blockedId);
+      if (deleteError) throw deleteError;
+      setRemovedBlockedIds(prev => new Set(prev).add(blockedId));
+      setLocalBlockedDates(prev => prev.filter(b => b.id !== blockedId));
+      setBlockedPopup(prev => {
+        if (!prev) return prev;
+        const next = prev.filter(b => b.id !== blockedId);
+        return next.length ? next : null;
+      });
+    } catch (err) {
+      console.error('Failed to unblock dates:', err);
+      setUnblockError('Failed to unblock. Please try again.');
+    } finally {
+      setUnblockingId(null);
+    }
+  };
+
   const handleBlockDates = async () => {
     if (!selected?.from || !selected?.to || !isAdmin) return;
 
     setLoading(true);
     setError(null);
+    setBlockSuccess(false);
 
     try {
-      const { error: blockError } = await supabase
+      const { data: newBlock, error: blockError } = await supabase
         .from('blocked_dates')
         .insert({
           property_id: propertyId,
           start_date: format(selected.from, 'yyyy-MM-dd'),
           end_date: format(selected.to, 'yyyy-MM-dd'),
           reason: blockReason.trim() || null
-        });
+        })
+        .select()
+        .single();
 
       if (blockError) throw blockError;
 
+      setLocalBlockedDates(prev => [...prev, newBlock]);
+      setBlockSuccess(true);
+      setTimeout(() => setBlockSuccess(false), 4000);
+      setSelected(undefined);
+      setBlockReason('');
     } catch (err) {
       console.error('Failed to block dates:', err);
       setError('Failed to block dates. Please try again.');
@@ -382,6 +516,19 @@ export function BookingCalendar({
   // normal booking follow-up. Single source of truth so the two popups
   // (date-picker title + confirmation modal) can never disagree again.
   const isBlockingFollowUp = isAdmin && !isBookingMode;
+
+  if (bookingsBlocked) {
+    return (
+      <div className="space-y-6">
+        <div className="p-6 sb-panel-bg rounded-lg shadow booking-calendar-outer text-center">
+          <p className="body-on-light">
+            Bookings are temporarily paused for this property. Please check back soon, or
+            {' '}<a href="mailto:hello@propbook.pro" className="underline">contact us</a> if you need any help.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -443,6 +590,18 @@ export function BookingCalendar({
             fromDate={new Date()}
             modifiers={modifiers as any}
             modifiersStyles={modifiersStyles}
+            onDayClick={(day: Date, dayModifiers: any) => {
+              if (!isAdmin || !dayModifiers.blocked) return;
+              const matches = findBlockedDatesForDay(day);
+              if (matches.length) setBlockedPopup(matches);
+            }}
+            onDayMouseEnter={(day: Date, dayModifiers: any, e: React.MouseEvent) => {
+              if (!isAdmin || !dayModifiers.blocked) return;
+              const matches = findBlockedDatesForDay(day);
+              if (!matches.length) return;
+              const reasons = matches.map(m => m.reason).filter(Boolean) as string[];
+              (e.currentTarget as HTMLElement).title = reasons.length ? `Blocked: ${reasons.join('; ')}` : 'Blocked';
+            }}
             styles={{
               root: { width: '100%', paddingRight: '8px' },
               months: { width: '100%' },
@@ -609,18 +768,44 @@ export function BookingCalendar({
                   </select>
                 </div>
                 <div className="booking-modal-pricing">
-                  <p className="booking-modal-detail">
-                    {/* David 2026-10-18: was "Base price: $1 nights x $220" --
-                        the $ belongs on the per-night price, not the night
-                        count, and "1 nights" needed to say "night" singular. */}
-                    {(() => {
-                      const n = Math.ceil((selected.to.getTime() - selected.from.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-                      return `Base price: ${n} ${n === 1 ? 'night' : 'nights'} × $${pricePerNight}`;
-                    })()}
-                  </p>
+                  {/* David 2026-10-18: was "Base price: $1 nights x $220" --
+                      the $ belongs on the per-night price, not the night
+                      count, and "1 nights" needed to say "night" singular.
+                      David/Claude 2026-10-25: split into a regular-nights line
+                      and a weekend-nights line whenever a weekend price is
+                      set and the stay actually includes a Friday/Saturday,
+                      instead of mislabeling the whole stay at one rate. */}
+                  {(() => {
+                    const { regularNights, weekendNights } = getNightsBreakdown();
+                    if (weekendNights === 0) {
+                      return (
+                        <p className="booking-modal-detail">
+                          {`Base price: ${regularNights} ${regularNights === 1 ? 'night' : 'nights'} × $${effectivePricePerNight}`}
+                        </p>
+                      );
+                    }
+                    const weekendPrice = effectiveWeekendPrice || effectivePricePerNight;
+                    return (
+                      <>
+                        {regularNights > 0 && (
+                          <p className="booking-modal-detail">
+                            {`Base price: ${regularNights} ${regularNights === 1 ? 'night' : 'nights'} × $${effectivePricePerNight}`}
+                          </p>
+                        )}
+                        <p className="booking-modal-detail">
+                          {`Weekend price: ${weekendNights} ${weekendNights === 1 ? 'night' : 'nights'} × $${weekendPrice}`}
+                        </p>
+                      </>
+                    );
+                  })()}
                   {guestCount > 2 && (
                     <p className="booking-modal-detail">
                       Additional guest fee: {guestCount - 2} × $10 = ${(guestCount - 2) * 10}
+                    </p>
+                  )}
+                  {!!effectiveCleaningFee && (
+                    <p className="booking-modal-detail">
+                      Cleaning fee: ${effectiveCleaningFee}
                     </p>
                   )}
                   <p className="booking-modal-total">Total: ${calculateTotalPrice()}</p>
@@ -696,6 +881,19 @@ export function BookingCalendar({
                   placeholder="Enter reason for blocking these dates"
                 />
               </div>
+              {error && (
+                <div className="rounded-md bg-red-50 p-4">
+                  <div className="flex">
+                    <AlertCircle className="h-5 w-5 text-red-400" />
+                    <p className="ml-3 text-sm text-red-700">{error}</p>
+                  </div>
+                </div>
+              )}
+              {blockSuccess && (
+                <div className="rounded-md bg-green-50 p-4">
+                  <p className="text-sm text-green-700">Dates blocked.</p>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={handleBlockDates}
@@ -707,6 +905,65 @@ export function BookingCalendar({
               </button>
             </div>
           )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* David/Claude 2026-12-13: blocked-date info popup -- admin-only,
+          triggered by onDayClick above. Same modal chrome as the
+          booking/blocking popup (modal-panel-light, popup-close,
+          booking-modal-title) for a consistent look. */}
+      {isAdmin && blockedPopup && createPortal(
+        <div className="fixed inset-0 z-[9997] overflow-y-auto" aria-labelledby="blocked-date-modal-title" role="dialog" aria-modal="true">
+          <div className="flex items-center justify-center min-h-screen p-4 text-center">
+            <div
+              className="fixed inset-0 bg-gray-500 bg-opacity-75 backdrop-blur-sm transition-opacity"
+              aria-hidden="true"
+              onClick={() => { setBlockedPopup(null); setUnblockError(null); }}
+            />
+            <div className="inline-block align-middle sb-panel-bg rounded-lg text-left overflow-hidden shadow-xl transform transition-all w-full max-w-[400px] modal-panel-light">
+              <button
+                type="button"
+                onClick={() => { setBlockedPopup(null); setUnblockError(null); }}
+                aria-label="Close"
+                className="popup-close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <h2 id="blocked-date-modal-title" className="hero-title-edit booking-modal-title">
+                Blocked Dates
+              </h2>
+              <div className="booking-modal-block-section">
+                {blockedPopup.map((b, i) => (
+                  <div key={b.id} style={i > 0 ? { marginTop: 16, paddingTop: 16, borderTop: '1px solid #f0f0f0' } : undefined}>
+                    <p className="booking-modal-checkin">
+                      {format(parseISO(b.start_date), 'PPP')} – {format(parseISO(b.end_date), 'PPP')}
+                    </p>
+                    <p className="body-on-light">
+                      {b.reason ? b.reason : 'No reason given.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleUnblockDates(b.id)}
+                      disabled={unblockingId === b.id}
+                      className="underline"
+                      style={{ fontSize: '0.85rem', color: '#DC2626', background: 'transparent', border: 'none', padding: 0, marginTop: 8, cursor: unblockingId === b.id ? 'not-allowed' : 'pointer', opacity: unblockingId === b.id ? 0.6 : 1 }}
+                    >
+                      {unblockingId === b.id ? 'Unblocking…' : 'Unblock these dates'}
+                    </button>
+                  </div>
+                ))}
+                {unblockError && (
+                  <div className="rounded-md bg-red-50 p-4" style={{ marginTop: 16 }}>
+                    <div className="flex">
+                      <AlertCircle className="h-5 w-5 text-red-400" />
+                      <p className="ml-3 text-sm text-red-700">{unblockError}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>,
@@ -738,7 +995,7 @@ export function BookingCalendar({
                 guarantees a scrollbar appears and the bottom is reachable
                 regardless of how tall Stripe's PaymentElement renders. */}
             <div
-              className="inline-block align-bottom sb-panel-bg rounded-lg px-4 pt-5 pb-4 text-left shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6"
+              className="inline-block align-bottom sb-panel-bg rounded-lg px-5 pt-5 pb-4 text-left shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6"
               style={{ maxHeight: '85vh', overflowY: 'auto', overflowX: 'hidden' }}
             >
               <PaymentForm

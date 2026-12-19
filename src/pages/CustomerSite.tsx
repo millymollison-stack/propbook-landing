@@ -23,6 +23,7 @@ import { PropertyAmenities } from '../components/PropertyAmenities';
 import { BookingCalendar } from '../components/BookingCalendar';
 import ReviewsList from '../components/ReviewsList';
 import ReviewForm from '../components/ReviewForm';
+import SiteDeletionBanner from '../components/SiteDeletionBanner';
 
 // ── Stripe success modal helpers ──────────────────────────────────
 
@@ -62,7 +63,7 @@ function showStripeSuccessModal(siteUrl, planName) {
 
   const planText = planName ? " You're on the <strong>" + planName + "</strong> plan." : '';
   const siteUrlBlock = siteUrl
-    ? '<p style="margin:0 0 8px;color:#999;font-size:13px;">Your live site:</p><a href="' + siteUrl + '" target="_blank" style="display:block;color:#C47756;font-size:15px;word-break:break-all;margin-bottom:24px;text-decoration:underline;">' + siteUrl + '</a>'
+    ? '<p style="margin:0 0 8px;color:#999;font-size:13px;">Your live site:</p><a href="' + siteUrl + '" target="_blank" style="display:block;color:#c355c0;font-size:15px;word-break:break-all;margin-bottom:24px;text-decoration:underline;">' + siteUrl + '</a>'
     : '<div style="margin-bottom:24px"></div>';
 
   overlay.innerHTML =
@@ -214,6 +215,15 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
   const auth = useAuth();
   // isAdmin = true ONLY if the logged-in user owns THIS specific property (by owner_id match)
   const isAdmin = !!(auth.user && property && auth.user.id === property.owner_id);
+  // David 2026-10-27: deletion countdown banner -- set by the webhook (30
+  // days after subscription cancellation) or process-site-deletions (stale
+  // drafts). Computed from the live `property` state so it reacts to the
+  // background revalidation fetch the same way price/amenities already do.
+  const scheduledDeletionAt = property?.scheduled_deletion_at ? new Date(property.scheduled_deletion_at) : null;
+  const daysUntilDeletion = scheduledDeletionAt
+    ? Math.max(0, Math.ceil((scheduledDeletionAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+    : null;
+  const deletionPending = !!scheduledDeletionAt && scheduledDeletionAt.getTime() > Date.now();
   const isEditing = externalIsEditing ?? false;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [_authTrigger, setAuthTrigger] = useState(0);
@@ -280,6 +290,16 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
   //   1. window.__FORCE_SLUG__  — debug override, set in browser console
   //   2. urlSlugProp           — extracted from window.location.pathname in App.tsx
   //   3. slug (useParams)      — ALWAYS undefined when basename=/props/<slug> is active
+  //   4. cached?.slug          — window.__PROPERTY_DATA__'s own slug. David/Claude
+  //      2026-12-12: added for custom domains -- a connected custom domain (e.g.
+  //      surfhousebaja.com) serves this exact page at the bare "/" path, not
+  //      "/props/<slug>/", so urlSlugProp is undefined there and effectiveSlug
+  //      used to come up empty, hitting the "No property slug provided" error
+  //      below despite window.__PROPERTY_DATA__ already holding the right
+  //      property. The fast-path check further down already verifies
+  //      cached.slug === effectiveSlug before trusting it, so this fallback
+  //      can't make it use the wrong property -- it only lets the fast path
+  //      fire at all when nothing path-based is available.
   // ═══════════════════════════════════════════════════════════════════════════════
   useEffect(() => {
     // David 2026-10-22: reset the "user has made a manual appearance pick"
@@ -297,7 +317,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
         const forceSlug = (window as any).__FORCE_SLUG__;
         // urlSlugProp comes from App.tsx — it extracts /props/<slug> from window.location.pathname
         // BEFORE React Router's basename stripping makes useParams().slug undefined.
-        const effectiveSlug = forceSlug || urlSlugProp || slug;
+        const effectiveSlug = forceSlug || urlSlugProp || slug || cached?.slug;
         console.log('[CustomerSite loadProperty]', {
           useParams_slug: slug,           // ← ALWAYS undefined when basename=/props/<slug>
           urlSlugProp,                     // ← extracted from window.location.pathname (WORKING)
@@ -390,7 +410,13 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
           // Added those fields (plus property_intro) to the revalidation select so
           // they get corrected the same way headline/description already were.
           supabase.from('properties')
-            .select('property_headline, property_title, title, name, description, price_per_night, bedrooms, beds, bathrooms, max_guests, amenities, property_details, activities, local_area, getting_there, property_intro')
+            // David/Claude 2026-12-09: latitude/longitude/location_type/address added --
+            // same bug as headline/description/amenities above (see comment block), just
+            // never caught for location: the fast path's cached snapshot never carries
+            // geo fields at all (publish-time template doesn't serialize them), so without
+            // this they stayed permanently stuck on LocationMap.tsx's Cabo-fallback
+            // default for the entire page session, no matter how correct the database was.
+            .select('property_headline, property_title, title, name, description, price_per_night, weekend_price, cleaning_fee, bedrooms, beds, bathrooms, max_guests, amenities, property_details, activities, local_area, getting_there, property_intro, scheduled_deletion_at, latitude, longitude, location_type, address, video_url')
             .eq('id', cached.id)
             .single()
             .then(({ data: freshProp, error: freshErr }) => {
@@ -554,19 +580,35 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
   };
 
   // ── Edit-mode handlers ────────────────────────────────────────────────────────
+  // David/Claude 2026-10-29: this used to silently `return` with zero error
+  // when `property` was momentarily unset -- callers like LocationMap's
+  // handleSave treat "no exception thrown" as success (setIsEditing(false),
+  // no error banner shown), so a caller could believe a save went through
+  // when nothing was ever sent to the server. Root cause of "location map
+  // save looked fine, no error, but coordinates reverted." Now throws so the
+  // caller's own catch block surfaces it instead of failing silently.
   const handlePropertyUpdate = async (updates: Partial<Property>, _onUpdated?: (updated: Property) => void) => {
-    if (!property) return;
+    if (!property) {
+      console.error('[handlePropertyUpdate] No property loaded yet -- refusing to silently no-op. updates:', updates);
+      throw new Error('Property not loaded yet -- please wait for the page to finish loading and try again.');
+    }
     try {
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const accessToken = (await supabase.auth.getSession()).data.session?.access_token;
+      if (!accessToken) {
+        throw new Error('Your session has expired -- please refresh the page and sign in again before saving.');
+      }
+      console.log('[handlePropertyUpdate] Sending updates for property', property.id, ':', updates);
       const response = await fetch(`${supabaseUrl}/functions/v1/update-property`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
+          'Authorization': `Bearer ${accessToken}`,
         },
         body: JSON.stringify({ id: property.id, ...updates }),
       });
       const result = await response.json();
+      console.log('[handlePropertyUpdate] Server response:', response.status, result);
       if (!response.ok || result.error) throw new Error(result.error || `HTTP ${response.status}`);
       const updated = { ...property, ...updates };
       setProperty(updated);
@@ -617,10 +659,11 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
         setProperty(prev => prev ? { ...prev, images: updatedImages } : prev);
       }
     } else {
-      // Real uploaded image
+      // Real uploaded image/video — right bucket for the media type.
+      const bucket = imageToDelete.media_type === 'video' ? 'property-videos' : 'property-images';
       const urlParts = imageToDelete.url.split('/');
       const filePath = urlParts.slice(-2).join('/');
-      await supabase.storage.from('property-images').remove([filePath]);
+      await supabase.storage.from(bucket).remove([filePath]);
       await supabase.from('property_images').delete().eq('id', imageId);
     }
     setImages(prev => prev.filter(img => img.id !== imageId));
@@ -717,6 +760,49 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
     });
   };
 
+  // David/Claude 2026-12-11: video now lives in the gallery itself
+  // (property_images) as a row with media_type: 'video' -- same
+  // select/feature/delete controls as a photo. "Top spot" = is_main, same
+  // mechanism a photo uses to become the hero image.
+  const handleVideoUpload = async (file: File) => {
+    if (!property) return;
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${property.id}/${Date.now()}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from('property-videos')
+        .upload(fileName, file);
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage
+        .from('property-videos')
+        .getPublicUrl(fileName);
+      const currentMain = images.find(img => img.is_main);
+      if (currentMain) {
+        await supabase.from('property_images').update({ is_main: false }).eq('id', currentMain.id);
+      }
+      const minPosition = images.length > 0 ? Math.min(...images.map(img => img.position)) : 0;
+      const { data: video, error: insertError } = await supabase
+        .from('property_images')
+        .insert({
+          property_id: property.id,
+          url: publicUrl,
+          position: minPosition - 1,
+          is_featured: false,
+          is_main: true,
+          is_background: false,
+          media_type: 'video',
+        })
+        .select()
+        .single();
+      if (insertError) throw insertError;
+      setImages(prev => [...prev.map(img => img.is_main ? { ...img, is_main: false } : img), video]);
+    } catch (err) {
+      console.error('Failed to upload video:', err);
+      throw err;
+    }
+  };
+
+
   // David (2026-09-22): this was a plain object literal, not useRef() -- CustomerSite
   // re-renders constantly (any image/property state change), and a plain object gets
   // re-created fresh on every render. The "Layout Save button flushes image gallery
@@ -779,6 +865,9 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
 
   return (
     <div className="w-full">
+      {deletionPending && daysUntilDeletion !== null && (
+        <SiteDeletionBanner daysRemaining={daysUntilDeletion} isAdmin={isAdmin} />
+      )}
       {/* ── Subscription confirmation banner ─────────────────────────────────── */}
       {showSubscriptionBanner && (
         <div className="cs-sub-banner">
@@ -820,6 +909,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
         isEditing={isEditing}
         isAdmin={isAdmin}
         onImageUpload={isAdmin ? handleImageUpload : undefined}
+        onVideoUpload={isAdmin ? handleVideoUpload : undefined}
         onImageDelete={isAdmin ? handleImageDelete : undefined}
         onImageUpdate={isAdmin ? handleImageUpdate : undefined}
         onPropertyUpdate={isAdmin ? handlePropertyUpdate : undefined}
@@ -860,6 +950,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
                 maxGuests={property.max_guests || 8}
                 isEditing={isEditing}
                 onBookingSubmit={handleBookingSubmit}
+                bookingsBlocked={deletionPending && !isAdmin}
               />
             </div>
           </div>
@@ -877,14 +968,16 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
             <h1 className="reviews-section-heading">What our guests say</h1>
           </div>
           <ReviewsList key={reviewsRefreshKey} showStars={isEditing} isEditing={isEditing} propertyId={property.id} />
-          <div className="review-btn-wrap">
-            <button
-              onClick={() => setShowReviewModal(true)}
-              className="review-btn"
-            >
-              Leave a review
-            </button>
-          </div>
+          {!(deletionPending && !isAdmin) && (
+            <div className="review-btn-wrap">
+              <button
+                onClick={() => setShowReviewModal(true)}
+                className="review-btn"
+              >
+                Leave a review
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

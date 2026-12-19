@@ -1,0 +1,28 @@
+DirectoryIndex index.html
+Options +Indexes +FollowSymLinks
+Require all granted
+
+# David/Claude 2026-12-12: this .htaccess belongs in a CUSTOM DOMAIN's OWN
+# document root -- a Hostinger "Website" (add-on domain), not a "parked"
+# domain. Parked domains share propbook.pro's document root and, on
+# Hostinger shared hosting, do not reliably run PHP/.htaccess at all for
+# that shared Host -- confirmed live 2026-12-12 via a raw curl straight to
+# the origin IP (bypassing Cloudflare/DNS) showing LiteSpeed serving a
+# static copy of propbook.pro's own index.html, PHP never invoked. An
+# add-on domain gets a real, separate vhost, so rewrite rules actually run.
+#
+# Because this file only ever sees requests for ONE domain (this one),
+# there's no need for the "is this host propbook.pro/.dev" exclusion that
+# the shared-root .htaccess uses.
+
+RewriteEngine On
+
+# www -> apex (non-www)
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
+
+# Everything else through the router, which looks this domain up against
+# properties.custom_domain in Supabase and serves the matching property's
+# page (from propbook.pro's own docroot -- see $PROPBOOK_ROOT in
+# custom-domain-router.php).
+RewriteRule ^(index\.html)?$ /custom-domain-router.php [L]

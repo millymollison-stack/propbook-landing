@@ -6,3 +6,23 @@ Require all granted
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
 RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
+
+# David/Claude 2026-12-12: generic custom-domain router. Any host that
+# isn't propbook.pro/propbook.dev gets routed through custom-domain-router.php,
+# which looks the domain up against properties.custom_domain and serves the
+# right property page. Adding a new custom domain from the admin sidebar
+# never needs this file edited again -- it's a live lookup, not a
+# per-domain rule.
+#
+# David/Claude 2026-12-12 (round 2): the original rule only matched
+# REQUEST_URI == "/" exactly, on the standard Apache assumption that a
+# per-directory .htaccess sees the request before DirectoryIndex
+# substitution. Confirmed live that it never fired for surfhousebaja.com's
+# root request even once the PHP script and data were both verified
+# correct -- hitting the script's own path directly worked every time, "/"
+# never did. Hostinger's LiteSpeed likely resolves DirectoryIndex (to
+# index.html) before this rule gets evaluated, so REQUEST_URI was probably
+# already "/index.html" by the time this ran. Matching both forms below.
+RewriteCond %{HTTP_HOST} !^(propbook\.pro|propbook\.dev)$ [NC]
+RewriteCond %{REQUEST_URI} ^/(index\.html)?$
+RewriteRule ^(index\.html)?$ /custom-domain-router.php [L]

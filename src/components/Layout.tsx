@@ -227,7 +227,7 @@ export function Layout({ children, isEditing, onToggleEdit, hasChanges, onSaveCh
             </p>
             <button
               onClick={() => setShowPublishWelcome(false)}
-              style={{ background: 'var(--brand, #C47756)', color: '#fff', border: 'none', borderRadius: 8, padding: '12px 32px', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}
+              style={{ background: 'var(--brand, #c355c0)', color: '#fff', border: 'none', borderRadius: 8, padding: '12px 32px', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}
             >Got it</button>
           </div>
         </div>

@@ -50,7 +50,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
     // to the last-saved value (David: took 2-3 tries for a change to stick).
     if (!hasAppearanceBeenEdited()) {
       const propBrandColor = (current as Property | null)?.brand_color;
-      saveBrandColor(propBrandColor || '#C47756');
+      saveBrandColor(propBrandColor || '#c355c0');
       const propFontAccent = (current as Property | null)?.font_accent;
       if (propFontAccent) applyFontAccent(propFontAccent);
     }
@@ -153,6 +153,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
             slug: baked.slug || '',
             description: baked.description || '',
             hero_image: baked.hero_image || '',
+            video_url: baked.video_url || null,
             images: Array.isArray(baked.images) ? baked.images : [],
             price_per_night: parseFloat(baked.price_per_night) || 0,
             max_guests: parseInt(baked.max_guests) || 8,
@@ -219,7 +220,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
           // background and correct the content fields once it lands (skipped while
           // actively editing).
           supabase.from('properties')
-            .select('property_headline, property_title, title, name, description, price_per_night, bedrooms, beds, bathrooms, max_guests')
+            .select('property_headline, property_title, title, name, description, price_per_night, weekend_price, cleaning_fee, bedrooms, beds, bathrooms, max_guests, scheduled_deletion_at, video_url')
             .eq('id', targetPropertyId)
             .single()
             .then(({ data: freshProp, error: freshErr }) => {
@@ -531,11 +532,13 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
           setProperty((prev: any) => prev ? { ...prev, images: updatedImages } : prev);
         }
       } else {
-        // Real uploaded image — remove from storage and property_images table
+        // Real uploaded image/video — remove from storage (right bucket for
+        // the media type) and the property_images row.
+        const bucket = imageToDelete.media_type === 'video' ? 'property-videos' : 'property-images';
         const urlParts = imageToDelete.url.split('/');
         const filePath = urlParts[urlParts.length - 2] + '/' + urlParts[urlParts.length - 1];
         const { error: storageError } = await supabase.storage
-          .from('property-images')
+          .from(bucket)
           .remove([filePath]);
         if (storageError) console.warn('Storage remove warning:', storageError.message);
         const { error: dbError } = await supabase
@@ -614,6 +617,52 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
     }
   };
 
+  // David/Claude 2026-12-11: video now lives in the gallery itself
+  // (property_images) as a row with media_type: 'video', not a separate
+  // properties.video_url field -- so it gets exactly the same
+  // select/feature/delete controls as a photo. "Top spot" = is_main, the
+  // same mechanism a photo uses to become the hero image: clear it off
+  // whichever row currently has it first (same exclusivity setMainPhoto
+  // already enforces when a photo is set as main).
+  const handleVideoUpload = async (file: File) => {
+    const targetPropertyId = scrapedProperty?.id || property?.id;
+    if (!targetPropertyId) return;
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${targetPropertyId}/${Date.now()}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from('property-videos')
+        .upload(fileName, file);
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage
+        .from('property-videos')
+        .getPublicUrl(fileName);
+      const currentMain = images.find(img => img.is_main);
+      if (currentMain) {
+        await supabase.from('property_images').update({ is_main: false }).eq('id', currentMain.id);
+      }
+      const minPosition = images.length > 0 ? Math.min(...images.map(img => img.position)) : 0;
+      const { data: video, error: insertError } = await supabase
+        .from('property_images')
+        .insert({
+          property_id: targetPropertyId,
+          url: publicUrl,
+          position: minPosition - 1,
+          is_featured: false,
+          is_main: true,
+          is_background: false,
+          media_type: 'video',
+        })
+        .select()
+        .single();
+      if (insertError) throw insertError;
+      setImages(prev => [...prev.map(img => img.is_main ? { ...img, is_main: false } : img), video]);
+    } catch (err) {
+      console.error('Failed to upload video:', err);
+      throw err;
+    }
+  };
+
 
   const handleBookingSubmit = async (bookingData: {
     start_date: string;
@@ -668,6 +717,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
         isEditing={isEditing}
         isAdmin={user?.role === 'admin'}
         onImageUpload={user?.role === 'admin' ? handleImageUpload : undefined}
+        onVideoUpload={user?.role === 'admin' ? handleVideoUpload : undefined}
         onImageDelete={user?.role === 'admin' ? handleImageDelete : undefined}
         onImageUpdate={user?.role === 'admin' ? handleImageUpdate : undefined}
         onPropertyUpdate={user?.role === 'admin' ? handlePropertyUpdate : undefined}

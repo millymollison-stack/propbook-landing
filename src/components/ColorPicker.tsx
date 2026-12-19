@@ -28,9 +28,9 @@ export default function ColorPicker({ isEditing, propertyId }: { isEditing?: boo
   const [customHex, setCustomHex] = useState(() => {
     try {
       const raw = localStorage.getItem('site-brand-color');
-      if (raw) return JSON.parse(raw).brand || '#C47756';
+      if (raw) return JSON.parse(raw).brand || '#c355c0';
     } catch(e) {}
-    return '#C47756';
+    return '#c355c0';
   });
   const [fontAccent, setFontAccent] = useState(
     (typeof window !== 'undefined' && localStorage.getItem('site-font-accent')) || 'Playfair Display'
@@ -134,13 +134,13 @@ export default function ColorPicker({ isEditing, propertyId }: { isEditing?: boo
             <div className="color-picker-custom-row">
               <div
                 className="color-picker-swatch-preview"
-                style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(customHex) ? customHex : '#C47756' }}
+                style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(customHex) ? customHex : '#c355c0' }}
               />
               <input
                 type="text"
                 value={customHex}
                 onChange={(e) => handleCustomChange(e.target.value)}
-                placeholder="#C47756"
+                placeholder="#c355c0"
                 maxLength={7}
                 className="color-picker-hex-input"
               />

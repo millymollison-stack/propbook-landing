@@ -8,6 +8,28 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
+// David/Claude 2026-10-24: every connected account used to be hardcoded to
+// country: "US" -- meaning no host outside the US could ever get paid out in
+// their own currency, and the 2 places below that read/pay out a balance
+// assumed "usd" too, which would've silently shown $0 for a GBP account. Both
+// fixed together: the host now picks their country at onboarding (client
+// sends it on create_account_link), and everywhere we touch a balance we look
+// up its real settlement currency from the account's own country instead of
+// assuming USD. Stripe's cross-border payouts feature (platform in US, UK,
+// EEA, Canada or Switzerland paying out to a connected account in any of
+// those same regions) is what makes a GB-country account work at all under a
+// US-country platform -- see docs.stripe.com/connect/cross-border-payouts-to-recipients.
+// Extend this map as more regions are supported.
+const SUPPORTED_ACCOUNT_COUNTRIES: Record<string, string> = {
+  US: "usd",
+  GB: "gbp",
+};
+const DEFAULT_ACCOUNT_COUNTRY = "US";
+
+function currencyForCountry(country: string | null | undefined): string {
+  return SUPPORTED_ACCOUNT_COUNTRIES[country || ""] || "usd";
+}
+
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -93,8 +115,9 @@ Deno.serve(async (req: Request) => {
         // Non-fatal — bank account info is optional
       }
 
-      const available = balance.available.find(b => b.currency === "usd")?.amount ?? 0;
-      const pending = balance.pending.find(b => b.currency === "usd")?.amount ?? 0;
+      const currency = currencyForCountry(account.country);
+      const available = balance.available.find(b => b.currency === currency)?.amount ?? 0;
+      const pending = balance.pending.find(b => b.currency === currency)?.amount ?? 0;
 
       return new Response(
         JSON.stringify({
@@ -106,7 +129,8 @@ Deno.serve(async (req: Request) => {
           email: account.email || "",
           available_balance: available,
           pending_balance: pending,
-          currency: "usd",
+          currency,
+          country: account.country,
           bank_account: bankAccount,
           // David 2026-10-20: raw Stripe requirement codes -- StripeConnectSetup.tsx
           // maps these to plain English so the host can see exactly what's still
@@ -121,6 +145,11 @@ Deno.serve(async (req: Request) => {
     // POST
     const body = await req.json();
     const { action, return_url } = body;
+    // Host-selected country for a brand-new account, e.g. "US" or "GB" --
+    // ignored once an account already exists, since Stripe fixes an
+    // account's country permanently at creation. Falls back to US for any
+    // older client that doesn't send one yet.
+    const requestedCountry = SUPPORTED_ACCOUNT_COUNTRIES[body.country] ? body.country : DEFAULT_ACCOUNT_COUNTRY;
 
     if (action === "create_account_link") {
       // Find or validate property ownership
@@ -136,7 +165,7 @@ Deno.serve(async (req: Request) => {
         // Create a new Express account scoped to this property/user
         const account = await stripe.accounts.create({
           type: "express",
-          country: "US",
+          country: requestedCountry,
           email: user.email,
           business_profile: {
             name: property?.title || undefined,
@@ -192,8 +221,12 @@ Deno.serve(async (req: Request) => {
       const accountId = property?.stripe_account_id;
       if (!accountId) throw new Error("No connected Stripe account found");
 
-      const balance = await stripe.balance.retrieve({ stripeAccount: accountId });
-      const available = balance.available.find(b => b.currency === "usd")?.amount ?? 0;
+      const [account, balance] = await Promise.all([
+        stripe.accounts.retrieve(accountId),
+        stripe.balance.retrieve({ stripeAccount: accountId }),
+      ]);
+      const payoutCurrency = currencyForCountry(account.country);
+      const available = balance.available.find(b => b.currency === payoutCurrency)?.amount ?? 0;
       if (available <= 0) throw new Error("No available balance to pay out");
 
       // The platform's 2% fee is already collected at booking time via
@@ -208,12 +241,12 @@ Deno.serve(async (req: Request) => {
       // just sat stuck in the connected account's balance. Fixed: pay out the full
       // available balance, no second deduction.
       const payout = await stripe.payouts.create(
-        { amount: available, currency: "usd" },
+        { amount: available, currency: payoutCurrency },
         { stripeAccount: accountId }
       );
 
       return new Response(
-        JSON.stringify({ payout_id: payout.id, amount: available, fee: 0 }),
+        JSON.stringify({ payout_id: payout.id, amount: available, currency: payoutCurrency, fee: 0 }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -250,7 +283,7 @@ Deno.serve(async (req: Request) => {
         // Create a new Express account scoped to this property/user
         const account = await stripe.accounts.create({
           type: "express",
-          country: "US",
+          country: requestedCountry,
           email: user.email,
           business_profile: {
             name: property?.title || undefined,

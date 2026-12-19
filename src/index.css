@@ -248,9 +248,9 @@ html {
   p { font-size: 1.1rem !important; }
   /* David: "include the section titles in the sidebar like Property,
      Website, SEO, Contact etc" -- these are the AdminSidebar's nav-row
-     labels (.sb-nav-btn-label), base clamp(0.9rem,2vw,1.1rem). Not a true
-     page title (font-weight is 400, same visual weight as body text), so
-     folding it in here with the rest of what he's calling body copy. */
+     labels (.sb-nav-btn-label), base clamp(0.9rem,2vw,1.1rem). David/Claude
+     2026-10-28: bumped to font-weight 700 (bold) in the base rule below to
+     stand apart from the body text inside each section. */
   .sb-nav-btn-label {
     font-size: 1.2rem !important;
   }
@@ -570,20 +570,17 @@ html {
    inset -- this stops the card from eating another 24px on top of that. */
 @media (max-width: 480px) {
   .amenities-content > .glass-card {
-    /* David (corrected, after the padding-left:1rem attempt below was
-       wrong): "make the icons line up with the Amenities title... reduce
-       the margin or padding on the content inside that container... to
-       make more room, there's a lot of wasted space on the sides and the
-       text keeps going to two lines." Title and icons are both direct
-       children of this card, so they already share whatever padding it
-       has -- adding padding-left:1rem to chase alignment with the
-       PropertyDetails text box above them (a different, separate
-       complaint) ate into the grid's width on the one axis that mattered
-       for the two-line wrapping, which is the opposite of what was
-       actually asked for. Back to 0 on both sides: title and icons stay
-       aligned with each other (that was never actually broken), and the
-       amenity grid gets its full width back. */
-    padding-left: 0;
+    /* David 2026-10-27: "Amenities and icons are correctly lined up but
+       flush with the left side -- line the left column up with the
+       titles in the dropdown menus below." Those dropdown titles sit
+       20px in from the edge of their own box via .dropdown-header's
+       padding (20px 0 0 0 20px). .glass-card and .dropdown-section are
+       siblings inside the same .amenities-content, so matching that same
+       20px here lines the two columns up exactly, rather than guessing a
+       value. Right side stays 0 -- only the left column's alignment was
+       asked for, and keeping the right edge untouched preserves the
+       amenity grid's width on that side. */
+    padding-left: 20px;
     padding-right: 0;
   }
 }
@@ -912,6 +909,29 @@ html {
   width: 100vw;
   margin-left: calc(-50vw + 50%);
   box-sizing: border-box;
+}
+
+/* David/Claude 2026-10-27: "gray band at the bottom of the reviews
+   section -- reduce the height of that container so the background image
+   goes to the bottom of the container." Checked live (pedacinhog11): the
+   .reviews-bg-layer image already fills .reviews-section's own box
+   exactly (confirmed pixel-for-pixel) -- the flat gray strip underneath
+   it is actually the NEXT element, .copyright-footer's own 68px
+   .footer-pad-top (Layout.tsx, site-wide), which exists to keep the
+   copyright text clear of the fixed 56px .redbanner at the bottom of the
+   viewport. Can't just zero out .footer-pad-top -- every other page uses
+   that same class and would get its copyright text hidden behind the red
+   banner again. Scoped to property pages only (the only ones with a
+   .reviews-section inside <main>): move that same 68px of clearance out
+   of the footer's blank padding and into the review photo's own
+   padding-bottom instead, so it's covered by the image rather than flat
+   gray. Total space before the copyright text is unchanged -- only which
+   element visually owns it changes. */
+body:has(main .reviews-section) .footer-pad-top {
+  padding-top: 0;
+}
+body:has(main .reviews-section) .reviews-bg {
+  padding-bottom: calc(1rem + 68px);
 }
 
 .review-btn-wrap { padding: 14px 0px 12px 0px; }
@@ -1661,7 +1681,7 @@ input[type="email"]:focus,
 input[type="password"]:focus,
 input[type="tel"]:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 2px rgba(196,119,86,0.25);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent);
 }
 
 /* David 2026-10-19: the booking-denial-reason input (AdminSidebarBundle.tsx)
@@ -1726,7 +1746,7 @@ input[type="text"].denial-reason-input::placeholder {
 }
 .field-dark.field-dark:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 2px rgba(196,119,86,0.25);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent);
 }
 .field-dark.field-dark::placeholder { color: rgba(255,255,255,0.5); }
 
@@ -1779,7 +1799,7 @@ textarea {
 
 textarea:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 2px rgba(196,119,86,0.25);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent);
 }
 
 /* Round 6 (cont'd): these GetSite popup fields now get their look from the
@@ -1809,7 +1829,7 @@ textarea.popup-textarea.editmode:focus,
 textarea.popup-textarea.editmode:focus-within {
   color: white !important;
   border-color: var(--brand);
-  box-shadow: 0 0 0 2px rgba(196,119,86,0.25);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent);
   max-width: 400px !important;
   width: 94% !important;
   border-radius: 6px;
@@ -2005,7 +2025,7 @@ hr {
 
 .popup-color-input:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 2px rgba(196,119,86,0.3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent);
 }
 
 .popup-color-label {
@@ -2103,7 +2123,7 @@ hr {
 
 .stripe-pay-btn.active {
   border-color: var(--brand);
-  background: rgba(196,119,86,0.15);
+  background: color-mix(in srgb, var(--brand) 15%, transparent);
   color: #fff;
 }
 
@@ -2248,14 +2268,14 @@ hr {
 .bank-icon-btn small { font-size: 0.72rem; color: rgba(255,255,255,0.4); }
 
 .bank-icon-btn:hover {
-  border-color: rgba(196,119,86,0.5);
-  background: rgba(196,119,86,0.08);
+  border-color: color-mix(in srgb, var(--brand) 50%, transparent);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
   color: #fff;
 }
 
 .bank-icon-btn.selected {
   border-color: var(--brand);
-  background: rgba(196,119,86,0.15);
+  background: color-mix(in srgb, var(--brand) 15%, transparent);
   color: #fff;
 }
 
@@ -2792,6 +2812,19 @@ hr {
   margin-top: 4px;
 }
 
+/* David/Claude 2026-12-11: short "getting there" preview under the address
+   row in the Location modal -- a trimmed preview for anyone without an
+   approved booking, the full text once they have one. */
+.lm-getting-there-block {
+  margin-top: 0.75rem;
+}
+.lm-getting-there-text {
+  color: #000000;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
 /* ============================================
    SeoSection.tsx (admin SEO settings panel)
    Merged into index.css 2026-09-11 Round 4 (no selector
@@ -3290,6 +3323,10 @@ select.seo-social-add-select:focus {
 }
 
 .color-picker-hex-input {
+  /* David 2026-10-27: hex value (initial + pasted) showed white-on-white --
+     the input inherited white text from the page. Pin dark text on white. */
+  background: #fff;
+  color: #111827;
   flex: 1;
   padding: 8px 12px;
   font-size: 0.875rem;
@@ -3300,6 +3337,8 @@ select.seo-social-add-select:focus {
   transition: border-color 0.15s, box-shadow 0.15s;
   outline: none;
 }
+
+.color-picker-hex-input::placeholder { color: #9ca3af; }
 
 .color-picker-hex-input:focus {
   border-color: var(--brand);
@@ -3434,7 +3473,7 @@ select.seo-social-add-select:focus {
 
 .cs-section h2 {
   font-size: 1.3rem;
-  color: var(--brand, #C47756);
+  color: var(--brand, #c355c0);
   margin-bottom: 12px;
   font-family: var(--font-accent, 'Playfair Display', serif);
 }
@@ -3497,7 +3536,7 @@ select.seo-social-add-select:focus {
 .cs-book-btn {
   display: block;
   width: 100%;
-  background: var(--brand, #C47756);
+  background: var(--brand, #c355c0);
   color: #fff;
   text-align: center;
   padding: 14px;
@@ -3509,7 +3548,7 @@ select.seo-social-add-select:focus {
 }
 
 .cs-book-btn:hover {
-  background: var(--brand-hover, #B5684A);
+  background: var(--brand-hover, #b13eae);
 }
 
 @media (max-width: 768px) {
@@ -3542,7 +3581,7 @@ select.seo-social-add-select:focus {
 }
 .cs-notfound-link {
   margin-top: 24px;
-  color: #C47756;
+  color: #c355c0;
   display: inline-block;
 }
 
@@ -3648,7 +3687,7 @@ select.seo-social-add-select:focus {
 .cs-share-icon-circle {
   width: 56px;
   height: 56px;
-  background: var(--brand, #C47756);
+  background: var(--brand, #c355c0);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -3697,7 +3736,7 @@ select.seo-social-add-select:focus {
 }
 .cs-share-copied {
   margin: 0;
-  color: var(--brand, #C47756);
+  color: var(--brand, #c355c0);
   font-size: 0.8rem;
   font-weight: 500;
 }
@@ -3729,7 +3768,7 @@ select.seo-social-add-select:focus {
   z-index: 10;
   animation: cs-share-toast-in 0.18s ease-out;
 }
-.cs-share-toast svg { color: var(--brand, #C47756); flex-shrink: 0; }
+.cs-share-toast svg { color: var(--brand, #c355c0); flex-shrink: 0; }
 @keyframes cs-share-toast-in {
   from { opacity: 0; transform: translate(-50%, -85%); }
   to { opacity: 1; transform: translate(-50%, -100%); }
@@ -3786,7 +3825,7 @@ select.seo-social-add-select:focus {
 
  .nav-icon {
  font-size: 1.4rem;
- color: #C47756;
+ color: #c355c0;
  }
 
  .nav-brand {
@@ -3816,7 +3855,7 @@ select.seo-social-add-select:focus {
  }
 
  .nav-link-cta {
- background: #C47756;
+ background: #c355c0;
  color: white;
  padding: 8px 18px;
  border-radius: 6px;
@@ -3844,7 +3883,7 @@ select.seo-social-add-select:focus {
  width: 32px;
  height: 32px;
  border-radius: 50%;
- background: #C47756;
+ background: #c355c0;
  display: flex;
  align-items: center;
  justify-content: center;
@@ -4082,7 +4121,7 @@ Border-radius: 4px;
  width: 20px;
  height: 20px;
  margin-right: 10px;
- accent-color: #C47756;
+ accent-color: #c355c0;
  cursor: pointer;
  }
 
@@ -4194,7 +4233,7 @@ Border-radius: 4px;
  right: 20px;
  z-index: 1000;
  padding: 10px 20px;
- background: #C47756;
+ background: #c355c0;
  color: white;
  border: none;
  border-radius: 6px;
@@ -4725,9 +4764,15 @@ input[type="password"] {
      a fixed 20px gap instead of a width-based split. Full width at every
      size now (this used to only go full width below 480px). */
   width: 100% !important;
-  max-width: 100% !important;
+  /* David/Claude 2026-10-25: "should have a max-width of 720px" -- was
+     100%/unbounded, letting the box stretch full-bleed on wide screens. */
+  max-width: 720px !important;
   color: #ffffff;
-  height: 110px;
+  /* David/Claude 2026-10-25: "reduce the size of the text box over the image
+     slider in edit mode now that it's only 12 words" -- 110px was sized for
+     the old ~24-word/3-sentence cap; a 12-word teaser only ever wraps to at
+     most 2 lines, so the box no longer needs to be that tall. */
+  height: 64px;
   padding: 10px 12px !important;
 }
 
@@ -4822,6 +4867,78 @@ input[type="password"] {
 
 .gallery-upload-wrap {
   margin-right: 20px;
+}
+
+/* ---- PropertyVideo.tsx (walkthrough video section) ---- */
+.property-video-section {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+  text-align: center;
+  color: #fff;
+}
+.property-video-heading {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 1.25rem;
+}
+.property-video-player {
+  width: 100%;
+  max-height: 70vh;
+  border-radius: 12px;
+  background: #000;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.property-video-empty {
+  padding: 2rem 1rem;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 1rem;
+}
+.property-video-error {
+  color: #f87171;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.property-video-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
+}
+.property-video-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 24px;
+  border-radius: 0.5rem;
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+.property-video-remove-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ---- ImageGallery.tsx video badge (signals a gallery item is a video,
+   not a photo -- thumbnail grid + manage grid) ---- */
+.media-video-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  pointer-events: none;
+  z-index: 1;
 }
 
 /* ---- Layout footer in edit mode ---- */
@@ -6001,7 +6118,7 @@ textarea.sb-input {
 
 .sb-nav-btn-label {
   font-size: clamp(0.9rem, 2vw, 1.1rem);
-  font-weight: 400;
+  font-weight: 700;
   color: #000;
 }
 
@@ -6523,7 +6640,7 @@ textarea.sb-input {
 }
 .booking-modal-select:focus {
   border-color: var(--brand) !important;
-  box-shadow: 0 0 0 2px rgba(196,119,86,0.25) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent) !important;
   outline: none !important;
 }
 /* Belt-and-suspenders for the OPEN dropdown's option list, in addition to
@@ -6572,13 +6689,13 @@ textarea.sb-input {
 
 .sb-input-light:focus {
   border: 2px solid var(--brand) !important;
-  box-shadow: 0 0 0 3px rgba(var(--brand-rgb, 196, 119, 86), 0.15) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb, 195, 85, 192), 0.15) !important;
   outline: none !important;
 }
 
 .sb-input-light:active {
   border: 2px solid var(--brand) !important;
-  box-shadow: 0 0 0 3px rgba(var(--brand-rgb, 196, 119, 86), 0.15) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb, 195, 85, 192), 0.15) !important;
 }
 /* David: "the text input below has white place holder text on white" --
    the global ::placeholder rule further up this file sets
@@ -6775,7 +6892,7 @@ textarea#specialRequests.sb-input-light { max-width: 400px !important; }
   /* David: uniform height with the Get Data button -- 12px vertical
      (was 10px), plus matching hover/active below (had neither before). */
   padding: 12px 16px;
-  background-color: var(--brand, #C47756);
+  background-color: var(--brand, #c355c0);
   color: white;
   border-radius: 8px;
   font-weight: 600;
@@ -6804,7 +6921,7 @@ textarea#specialRequests.sb-input-light { max-width: 400px !important; }
      which Tailwind ring implementation is compiled in, no need to match
      its internal variable scheme exactly. */
   border-color: var(--brand) !important;
-  box-shadow: 0 0 0 3px rgba(var(--brand-rgb, 196, 119, 86), 0.4) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb, 195, 85, 192), 0.4) !important;
 }
 
 

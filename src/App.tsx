@@ -519,7 +519,18 @@ function App() {
   const propData = (window as any).__PROPERTY_DATA__;
   // Property sites: basename=/props/<slug> so URL /props/ravenswortha1 strips to / and matches path="/"
   // Main app: basename=/app so URL /app/ strips to / and matches path="/"
-  const basename = isPropertySite && propData?.slug ? `/props/${propData.slug}` : '/app';
+  // Custom domains (David/Claude 2026-12-12): a connected custom domain's Cloudflare
+  // Worker serves this exact property's index.html at the bare root path (e.g.
+  // https://surfhousebaja.com/), NOT at /props/<slug>/. If we still forced
+  // basename=/props/<slug> here, React Router's basename wouldn't match the real
+  // pathname ("/"), and it silently renders NO route at all (blank #root, no error,
+  // no console output) -- this was the actual root cause of the custom-domain blank
+  // page, separate from (and upstream of) the CustomerSite.tsx slug-fallback fix.
+  // So: only use the /props/<slug> basename when we're actually being served from
+  // that path (propbook.pro itself); otherwise, for a property site served at its
+  // own root (a custom domain), use basename="/" so path="/" still matches.
+  const onPropsPath = !!propData?.slug && window.location.pathname.startsWith(`/props/${propData.slug}`);
+  const basename = isPropertySite ? (onPropsPath ? `/props/${propData.slug}` : '/') : '/app';
   return (
     <Router basename={basename}>
       <ErrorBoundary>

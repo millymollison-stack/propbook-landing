@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, CircleMarker, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, CircleMarker, useMap, useMapEvents } from 'react-leaflet';
 import { CreditCard as Edit2, X, MapPin, Check, Search } from 'lucide-react';
 import { useAuth } from '../store/auth';
 import { supabase } from '../lib/supabase';
@@ -39,6 +39,19 @@ function MapUpdater({ center, targetZoom }: { center: [number, number]; targetZo
   return null;
 }
 
+// David/Claude 2026-10-29: react-leaflet v4's MapContainer does NOT forward an
+// `onClick` prop to the underlying Leaflet map (the old code spread one in via
+// an `as any` cast -- it was silently a no-op). Click-to-set-location must go
+// through this child + useMapEvents, which is the documented v4 pattern.
+// This was the actual bug behind "can't save new coordinates": clicking the
+// map never updated `coordinates` state, so Save just re-wrote the old value.
+function MapClickHandler({ onMapClick }: { onMapClick: (e: L.LeafletMouseEvent) => void }) {
+  useMapEvents({
+    click: onMapClick,
+  });
+  return null;
+}
+
 export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -51,6 +64,11 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
     property.location_type || 'address'
   );
   const [error, setError] = useState<string | null>(null);
+  // David/Claude 2026-10-29: handleSave had no success feedback at all --
+  // "Done" just closed edit mode, identical whether the save worked or a
+  // caller silently no-op'd (see CustomerSite.tsx's handlePropertyUpdate
+  // fix). Now shows a brief confirmation so a real save is unmistakable.
+  const [savedConfirmation, setSavedConfirmation] = useState(false);
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
 
@@ -60,6 +78,29 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
   // GuestSidebar's own booking list already reads) so PropertyDetails /
   // PropertyAmenities don't need to thread booking state down just for this.
   const [hasApprovedBooking, setHasApprovedBooking] = useState(false);
+
+  // David/Claude 2026-12-09: "correct coordinates are not sticking" -- root
+  // cause found. This component is mounted unconditionally by PropertyDetails
+  // / PropertyAmenities (hidden via `isOpen`, never unmounted), so the
+  // coordinates/locationType/address useState calls above only ever read
+  // `property` ONCE, at first mount. CustomerSite.tsx does a fast-path first
+  // render from the baked `window.__PROPERTY_DATA__` snapshot (setProperty(cached)),
+  // then replaces it with a fresh Supabase fetch moments later -- but by then
+  // this component has already captured its initial state and never re-syncs,
+  // so if the cached snapshot's lat/long were ever missing or stale, this
+  // silently sticks on the 23.1631/-109.6834 fallback (Cabo) forever, no
+  // matter how correct the database (or the later live fetch) actually is.
+  // Re-sync whenever the property's own location fields change, as long as
+  // nobody's mid-edit (so this can't clobber unsaved changes in the modal).
+  useEffect(() => {
+    if (isEditing) return;
+    setCoordinates([
+      property.latitude || 23.1631,
+      property.longitude || -109.6834
+    ]);
+    setLocationType(property.location_type || 'address');
+    setAddress(property.address || '');
+  }, [property.latitude, property.longitude, property.location_type, property.address, isEditing]);
   useEffect(() => {
     if (!isOpen || !user?.id) { setHasApprovedBooking(false); return; }
     let cancelled = false;
@@ -144,6 +185,7 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
   const handleSave = async () => {
     setLoading(true);
     setError(null);
+    setSavedConfirmation(false);
 
     try {
       await onSave({
@@ -153,9 +195,11 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
         location_type: locationType
       });
       setIsEditing(false);
+      setSavedConfirmation(true);
+      setTimeout(() => setSavedConfirmation(false), 4000);
     } catch (error) {
       console.error('Failed to save location:', error);
-      setError('Failed to save location. Please try again.');
+      setError(error instanceof Error ? error.message : 'Failed to save location. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -182,12 +226,21 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
                 {isAdmin && (
                   <>
                     {isEditing ? (
+                      // David/Claude 2026-10-29: this "Done" button used to just
+                      // call setIsEditing(false) -- identical to the Cancel button
+                      // right next to it, discarding every edit with no save and
+                      // no error. It needs to be the checkmark on a checkmark icon
+                      // actually meant "save", so it now calls handleSave, same as
+                      // the "Save Location" button further down in the form. This
+                      // was the actual bug behind "I edited the location, hit
+                      // Done, no error, but it reverted."
                       <button
-                        onClick={() => setIsEditing(false)}
+                        onClick={handleSave}
+                        disabled={loading}
                         className="edit-location-btn"
                       >
                         <Check className="h-4 w-4" />
-                        <span className="hidden sm:inline">Done</span>
+                        <span className="hidden sm:inline">{loading ? 'Saving...' : 'Done'}</span>
                       </button>
                     ) : (
                       <button
@@ -214,6 +267,12 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
                 </button>
               </div>
             </div>
+
+            {savedConfirmation && (
+              <div className="rounded-md bg-green-50 p-3 mb-2">
+                <p className="text-sm text-green-700">Location saved.</p>
+              </div>
+            )}
 
             {isEditing && (
               <div className="location-edit-form">
@@ -323,21 +382,15 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
 
             <div className="h-[300px] sm:h-[400px] w-full rounded-lg overflow-hidden shadow-md">
               <MapContainer
-                {...({
-                  center: coordinates,
-                  zoom: 5,
-                  className: 'map-full-size',
-                  // NOTE: react-leaflet v4's MapContainer doesn't type an onClick prop (map click
-                  // handling normally goes through useMapEvents on a child component) — kept as-is
-                  // via cast to preserve existing behavior; worth verifying click-to-set-location
-                  // still works, otherwise this needs a proper useMapEvents wiring.
-                  onClick: handleMapClick,
-                } as any)}
+                center={coordinates}
+                zoom={5}
+                className="map-full-size"
               >
                 <TileLayer
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
+                {isEditing && <MapClickHandler onMapClick={handleMapClick} />}
                 {canSeeExactLocation ? (
                   <Marker position={coordinates} />
                 ) : (
@@ -348,7 +401,7 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
                   <CircleMarker
                     center={coordinates}
                     radius={20}
-                    pathOptions={{ color: 'var(--brand, #C47756)', weight: 2, fillColor: 'var(--brand, #C47756)', fillOpacity: 0.35 }}
+                    pathOptions={{ color: 'var(--brand, #c355c0)', weight: 2, fillColor: 'var(--brand, #c355c0)', fillOpacity: 0.35 }}
                   />
                 )}
                 <MapUpdater center={coordinates} targetZoom={canSeeExactLocation ? 16 : 13} />
@@ -358,46 +411,96 @@ export function LocationMap({ property, onSave, onClose, isOpen }: LocationMapPr
             {!isEditing && (() => {
               const lat = coordinates[0];
               const lng = coordinates[1];
-              const fullAddr = property.address || property.local_area || '';
-              if (!fullAddr) return null;
+              const hasCoords = property.latitude != null && property.longitude != null;
+              const formattedCoords = hasCoords ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : '';
 
-              // David: "replace the first two words of the address with ..."
-              // -- drops the house number + street name for anyone who
-              // hasn't booked, leaving only the general area (city/region).
+              // David/Claude 2026-12-11: this used to fall back to
+              // property.local_area when there was no street address --
+              // local_area is a free-text area description ("...15 minutes
+              // from the national park and observatory..."), not an address,
+              // so an unbooked visitor's "obscured address" ended up being
+              // that whole paragraph with its first two words chopped off.
+              // Fall back to the property's actual coordinates instead --
+              // real location data, not prose -- and only reveal it once
+              // booked (an unbooked visitor with no street address gets no
+              // address line at all, same as before this existed: the fuzzy
+              // map blob above and the note below are the only hint).
+              const fullAddr = property.address || formattedCoords;
+              const hasLocation = !!fullAddr;
+
               const obscureAddress = (addr: string) => {
-                const words = addr.trim().split(/\s+/).filter(Boolean);
-                if (words.length <= 2) return '...';
-                return '... ' + words.slice(2).join(' ');
+                // David 2026-12-11: show locality-level detail (e.g. "NW10,
+                // London, England") to every visitor, not just booked
+                // guests -- just never the street-level part. Comma-
+                // separated segments: drop the first one (assumed to be
+                // the street address) and show what's left. A short
+                // address with nothing clearly street-level to drop is
+                // left out entirely rather than risk showing something
+                // too precise.
+                const segments = addr.split(',').map(s => s.trim()).filter(Boolean);
+                if (segments.length >= 3) return segments.slice(1).join(', ');
+                if (segments.length === 2) return segments.join(', ');
+                return null;
               };
-              const shownAddress = canSeeExactLocation ? fullAddr : obscureAddress(fullAddr);
+              const shownAddress = canSeeExactLocation
+                ? fullAddr
+                : (property.address ? obscureAddress(property.address) : null);
 
               const mapsUrl = canSeeExactLocation
-                ? (lat && lng
+                ? (hasCoords
                   ? `https://www.google.com/maps?q=${lat},${lng}`
-                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddr)}`)
-                : (shownAddress !== '...'
+                  : (property.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(property.address)}` : null))
+                : (shownAddress
                   ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shownAddress.replace(/^\.\.\.\s*/, ''))}`
                   : null);
 
+              // David 2026-12-11: 20-word preview of the getting-there
+              // text for non-logged-in (unbooked) users, with a notice
+              // that the rest shows once booked.
+              const gettingThere = property.getting_there || '';
+              let gettingTherePreview = gettingThere;
+              let gettingThereTruncated = false;
+              if (!canSeeExactLocation && gettingThere) {
+                const words = gettingThere.trim().split(/\s+/).filter(Boolean);
+                if (words.length > 20) {
+                  gettingTherePreview = words.slice(0, 20).join(' ') + '…';
+                  gettingThereTruncated = true;
+                }
+              }
+
+              if (!hasLocation && !gettingThere) return null;
+
               return (
                 <>
-                  <div className="lm-address-row">
-                    <p className="location-address-text lm-address-row-text">{shownAddress}</p>
-                    {mapsUrl && (
-                      <a
-                        href={mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="lm-tiny-map-btn"
-                        aria-label="Open in Google Maps"
-                        title="Open in Google Maps"
-                      >
-                        <MapPin className="h-3.5 w-3.5" />
-                      </a>
-                    )}
-                  </div>
+                  {hasLocation && (
+                    <div className="lm-address-row">
+                      {shownAddress && (
+                        <p className="location-address-text lm-address-row-text">{shownAddress}</p>
+                      )}
+                      {mapsUrl && (
+                        <a
+                          href={mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="lm-tiny-map-btn"
+                          aria-label="Open in Google Maps"
+                          title="Open in Google Maps"
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  )}
                   {!canSeeExactLocation && (
                     <p className="lm-general-area-note">General area shown — the exact address is shared once your booking is confirmed.</p>
+                  )}
+                  {gettingThere && (
+                    <div className="lm-getting-there-block">
+                      <p className="lm-getting-there-text">{gettingTherePreview}</p>
+                      {gettingThereTruncated && (
+                        <p className="lm-general-area-note">More getting-there details will show once your booking is confirmed.</p>
+                      )}
+                    </div>
                   )}
                 </>
               );

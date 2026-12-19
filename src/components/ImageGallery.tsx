@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Upload, Trash2, Star, Image, Bed, Bath, Users, Layers, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Upload, Trash2, Star, Image, Bed, Bath, Users, Layers, X, Video as VideoIcon } from 'lucide-react';
 import { applyFontAccent } from '../lib/fontAccent';
 import type { PropertyImage, Property } from '../types';
 import { useAuth } from '../store/auth';
@@ -30,6 +30,11 @@ interface ImageGalleryProps {
   isEditing: boolean;
   isAdmin?: boolean;
   onImageUpload?: (file: File) => Promise<void>;
+  // David/Claude 2026-12-11: separate from onImageUpload because a video
+  // upload needs a different storage bucket + different validation (size,
+  // mime type) -- handleImageUpload below detects the file type and routes
+  // to whichever of these the caller provided.
+  onVideoUpload?: (file: File) => Promise<void>;
   onImageDelete?: (imageId: string) => Promise<void>;
   onImageUpdate?: (imageId: string, updates: Partial<PropertyImage>) => Promise<void>;
   onPropertyUpdate?: (updates: Partial<Property>) => Promise<void>;
@@ -42,6 +47,7 @@ export function ImageGallery({
   isEditing,
   isAdmin: externalIsAdmin,
   onImageUpload,
+  onVideoUpload,
   onImageDelete,
   onImageUpdate,
   onPropertyUpdate,
@@ -100,6 +106,22 @@ export function ImageGallery({
     }
   }, [registerSaveHandler]);
 
+  // David/Claude 2026-10-25: "connect [the sidebar Management price field] to
+  // [this hero-overlay price input] so the two inputs share the same value."
+  // This component already re-syncs editPrice from the `property` prop (see
+  // the effect above), but that prop only updates when Home.tsx/CustomerSite.tsx
+  // re-fetches -- the sidebar lives in a separate subtree and saves straight to
+  // the DB without triggering that refetch. Listening for the same broadcast
+  // the sidebar dispatches on save closes that gap without a reload.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const price = (e as CustomEvent).detail?.price_per_night;
+      if (typeof price === 'number') setEditPrice(price);
+    };
+    window.addEventListener('property-price-updated', handler);
+    return () => window.removeEventListener('property-price-updated', handler);
+  }, []);
+
   const sortedImages = [...images].sort((a, b) => {
     if (a.is_main) return -1;
     if (b.is_main) return 1;
@@ -117,14 +139,21 @@ export function ImageGallery({
   // Auto-advance images every 2 seconds for signed-out visitors only.
   // David: this had gotten inverted (autoplaying for logged-in users
   // instead of guests) — restored to the original intent, Round 5.
+  //
+  // David/Claude 2026-12-11: "pause auto scroll on the video till it has
+  // played, then resume" -- when the current slide is the walkthrough
+  // video, skip this timer entirely; the video's onEnded handler below
+  // advances to the next slide once it finishes, which re-triggers this
+  // effect (currentIndex is now a dependency) and resumes the normal
+  // 2-second timer for whatever comes after it.
   useEffect(() => {
-    if (sortedImages.length > 1 && !isEditing && !user) {
-      const interval = setInterval(() => {
-        setCurrentIndex((prev) => (prev + 1) % sortedImages.length);
-      }, 2000);
-      return () => clearInterval(interval);
-    }
-  }, [sortedImages.length, isEditing, user]);
+    if (sortedImages.length <= 1 || isEditing || user) return;
+    if (sortedImages[currentIndex]?.media_type === 'video') return;
+    const interval = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % sortedImages.length);
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [sortedImages.length, isEditing, user, currentIndex]);
 
   const handlePropertyTextSave = async () => {
     if (!onPropertyUpdate) return;
@@ -177,6 +206,11 @@ export function ImageGallery({
         bathrooms: editBathrooms,
         max_guests: editMaxGuests
       });
+      // Other half of the price sync described above -- tell the Management
+      // sidebar section about the new price immediately.
+      window.dispatchEvent(new CustomEvent('property-price-updated', {
+        detail: { price_per_night: editPrice },
+      }));
     } catch (error) {
       console.error('Failed to update property stats:', error);
     }
@@ -225,32 +259,43 @@ export function ImageGallery({
     touchStartXRef.current = null;
   };
 
+  // David/Claude 2026-12-11: one upload control now handles both photos and
+  // the walkthrough video -- detect which by mime type and route to
+  // whichever callback the page wired up, same pattern as before per-type.
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!onImageUpload) return;
-    
+    if (!onImageUpload && !onVideoUpload) return;
+
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
-    const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    const maxSize = 5 * 1024 * 1024; // 5MB
+    const validImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const validVideoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
+    const maxImageSize = 5 * 1024 * 1024; // 5MB
+    const maxVideoSize = 200 * 1024 * 1024; // 200MB
 
-    const invalidFiles = files.filter(
-      file => !validTypes.includes(file.type) || file.size > maxSize
-    );
+    const invalidFiles = files.filter(file => {
+      if (validImageTypes.includes(file.type)) return file.size > maxImageSize;
+      if (validVideoTypes.includes(file.type)) return file.size > maxVideoSize;
+      return true;
+    });
 
     if (invalidFiles.length > 0) {
-      alert('Some files were not valid. Please ensure all files are images (JPEG, PNG, or WebP) and less than 5MB.');
+      alert('Some files were not valid. Please use images (JPEG, PNG, WebP, under 5MB) or videos (MP4, MOV, WebM, under 200MB).');
       return;
     }
 
     setLoading(true);
     try {
       for (const file of files) {
-        await onImageUpload(file);
+        if (validVideoTypes.includes(file.type)) {
+          if (onVideoUpload) await onVideoUpload(file);
+        } else if (onImageUpload) {
+          await onImageUpload(file);
+        }
       }
     } catch (error) {
-      console.error('Failed to upload images:', error);
-      alert('Failed to upload some images. Please try again.');
+      console.error('Failed to upload media:', error);
+      alert('Failed to upload some files. Please try again.');
     } finally {
       setLoading(false);
       e.target.value = '';
@@ -352,13 +397,33 @@ export function ImageGallery({
       {/* Main large image */}
       <div className="relative h-[500px] md:h-[600px] overflow-hidden gallery-shadow gallery-bg-image">
         <div className="absolute inset-0">
-          <img
-            src={sortedImages[currentIndex]?.url || ''}
-            alt={`Property view ${currentIndex + 1}`}
-            className="h-full w-full object-cover cursor-pointer md:cursor-default"
-            onError={(e) => { e.currentTarget.src = sortedImages[0]?.url || ''; }}
-            onClick={() => openGalleryModal(currentIndex)}
-          />
+          {sortedImages[currentIndex]?.media_type === 'video' ? (
+            <video
+              key={sortedImages[currentIndex]?.id}
+              src={sortedImages[currentIndex]?.url || ''}
+              className="h-full w-full object-cover"
+              controls
+              autoPlay
+              muted
+              playsInline
+              preload="metadata"
+              onEnded={() => {
+                // Resume the slideshow once the video has played through --
+                // only for the passive auto-advancing audience (signed-out
+                // visitors). An admin scrubbing through in edit mode just
+                // sees it stop, like a normal video.
+                if (!isEditing && !user) nextImage();
+              }}
+            />
+          ) : (
+            <img
+              src={sortedImages[currentIndex]?.url || ''}
+              alt={`Property view ${currentIndex + 1}`}
+              className="h-full w-full object-cover cursor-pointer md:cursor-default"
+              onError={(e) => { /* fall back to the first photo once; never retry the same failing URL (caused an endless request loop) */ const fallback = sortedImages[0]?.url || ''; const img = e.currentTarget; if (!img.dataset.fallbackTried && fallback && img.src !== fallback) { img.dataset.fallbackTried = '1'; img.src = fallback; } }}
+              onClick={() => openGalleryModal(currentIndex)}
+            />
+          )}
         </div>
         {/* Gradient overlay on top of image */}
         <div className="absolute inset-0 pointer-events-none gallery-gradient-overlay-light"></div>
@@ -533,11 +598,26 @@ export function ImageGallery({
                 onClick={() => setCurrentIndex(index + 1)}
                 className="relative h-48 md:h-[292px] w-full overflow-hidden focus:outline-none focus:ring-2 focus:ring-[var(--brand)]"
               >
-                <img
-                  src={image.url}
-                  alt={`Property view ${index + 2}`}
-                  className="h-full w-full object-cover"
-                />
+                {image.media_type === 'video' ? (
+                  <video
+                    src={image.url}
+                    className="h-full w-full object-cover"
+                    muted
+                    playsInline
+                    preload="metadata"
+                  />
+                ) : (
+                  <img
+                    src={image.url}
+                    alt={`Property view ${index + 2}`}
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                {image.media_type === 'video' && (
+                  <span className="media-video-badge" title="Video">
+                    <VideoIcon className="h-4 w-4" />
+                  </span>
+                )}
               </button>
               {isAdmin && isEditing && (
                 <div className="absolute top-2 right-2 flex space-x-2">
@@ -573,25 +653,40 @@ export function ImageGallery({
             >
               <input
                 type="file"
-                accept="image/*"
+                accept="image/*,video/mp4,video/quicktime,video/webm"
                 multiple
                 onChange={handleImageUpload}
                 className="hidden"
                 disabled={loading}
               />
               <Upload className="h-5 w-5 mr-2" />
-              Upload New Photo
+              Upload Photo or Video
             </label>
           </div>
           <h3 className="manage-images-heading">Manage Images</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             {sortedImages.map((image) => (
               <div key={image.id} className="relative group">
-                <img
-                  src={image.url}
-                  alt="Property"
-                  className="w-full h-32 object-cover"
-                />
+                {image.media_type === 'video' ? (
+                  <video
+                    src={image.url}
+                    className="w-full h-32 object-cover"
+                    muted
+                    playsInline
+                    preload="metadata"
+                  />
+                ) : (
+                  <img
+                    src={image.url}
+                    alt="Property"
+                    className="w-full h-32 object-cover"
+                  />
+                )}
+                {image.media_type === 'video' && (
+                  <span className="media-video-badge" title="Video">
+                    <VideoIcon className="h-4 w-4" />
+                  </span>
+                )}
                 <div className="image-overlay-btns">
                   <button
                     onClick={() => setMainPhoto(image)}
@@ -690,12 +785,23 @@ export function ImageGallery({
           onTouchStart={handleGalleryTouchStart}
           onTouchEnd={handleGalleryTouchEnd}
         >
-          <img
-            src={sortedImages[galleryIndex]?.url || ''}
-            alt={`Property view ${galleryIndex + 1}`}
-            className="h-full w-full object-cover select-none"
-            draggable={false}
-          />
+          {sortedImages[galleryIndex]?.media_type === 'video' ? (
+            <video
+              key={sortedImages[galleryIndex]?.id}
+              src={sortedImages[galleryIndex]?.url || ''}
+              className="h-full w-full object-cover"
+              controls
+              playsInline
+              preload="metadata"
+            />
+          ) : (
+            <img
+              src={sortedImages[galleryIndex]?.url || ''}
+              alt={`Property view ${galleryIndex + 1}`}
+              className="h-full w-full object-cover select-none"
+              draggable={false}
+            />
+          )}
           <button
             type="button"
             onClick={galleryPrevious}

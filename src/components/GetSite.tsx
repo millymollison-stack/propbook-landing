@@ -88,6 +88,24 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  const { user, refreshUser } = useAuth();
  const [isOpen, setIsOpen] = useState(true); // Always open when rendered (parent controls visibility)
 
+ // David 2026-10-27: "I think the app already has a ping go out to
+ // airbnb-scraper-foj1.onrender.com -- check and add it if it's not
+ // there." It didn't -- this component's own scrape call goes through
+ // scrape-now.php (below), which proxies to a DIFFERENT Render service,
+ // propbook-scraper.onrender.com -- not airbnb-scraper-foj1.onrender.com,
+ // which only the standalone marketing landing page calls directly. Worth
+ // checking whether those are supposed to be the same backend (if so,
+ // one Render service is sitting unused) or deliberately separate. Either
+ // way, this warms the ONE this component actually depends on, same
+ // cold-start fix as the landing page: fires the moment this onboarding
+ // popup opens (isOpen is always true on mount -- the parent controls
+ // when this component exists at all) so the 90s countdown below isn't
+ // waiting on a Render cold-boot too. Fire-and-forget, must never block
+ // or error the onboarding flow.
+ useEffect(() => {
+   fetch('https://propbook-scraper.onrender.com/health', { mode: 'no-cors' }).catch(() => {});
+ }, []);
+
  // David 2026-10-21: "Once you have one site you can't get another with the same
  // login. The get site button should be disabled and open subscription should let
  // you choose 2nd tier that allows 2 sites." The data model already supports a user
@@ -113,7 +131,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  const SITE_LIMIT_BY_PLAN: Record<string, number> = { starter: 1, growth: 2 };
  const siteLimit = SITE_LIMIT_BY_PLAN[user?.stripe_subscription_plan || 'starter'] ?? 1;
  const atSiteLimit = ownedSiteCount !== null && ownedSiteCount >= siteLimit;
- const [brandColor, setBrandColor] = useState('#C47756');
+ const [brandColor, setBrandColor] = useState('#c355c0');
  // Full unedited scraped description — independent from the 12-word description textarea
  const [propertyIntroFull, setPropertyIntroFull] = useState('');
 
@@ -1181,7 +1199,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
          </p>
          <button
            onClick={() => { setShowWelcomeModal(false); if (onClose) onClose(); }}
-           style={{ background: 'var(--brand, #C47756)', color: '#fff', border: 'none', borderRadius: 8, padding: '12px 32px', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}
+           style={{ background: 'var(--brand, #c355c0)', color: '#fff', border: 'none', borderRadius: 8, padding: '12px 32px', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}
          >Got it</button>
        </div>
      </div>
@@ -1197,7 +1215,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
          <button
            onClick={() => setShowFinishPopup(false)}
            style={{
-             background: 'var(--brand, #C47756)',
+             background: 'var(--brand, #c355c0)',
              color: '#fff',
              border: 'none',
              borderRadius: 8,
@@ -1267,7 +1285,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
    <button
      type="button"
      onClick={(e) => { e.stopPropagation(); onOpenLogin?.(); }}
-     style={{ flexShrink: 0, background: 'var(--brand, #C47756)', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 16px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}
+     style={{ flexShrink: 0, background: 'var(--brand, #c355c0)', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 16px', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}
    >Log In</button>
  </div>
  )}
@@ -1288,7 +1306,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  background: designChoice === 'airbnb' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.03)',
  color: designChoice === 'airbnb' ? '#fff' : '#aaa',
  border: 'none',
- borderBottom: designChoice === 'manual' ? '2px solid rgba(255,255,255,0.15)' : '2px solid var(--brand, #C47756)',
+ borderBottom: designChoice === 'manual' ? '2px solid rgba(255,255,255,0.15)' : '2px solid var(--brand, #c355c0)',
  borderRadius: '8px 8px 0 0',
  cursor: 'pointer',
  fontWeight: '600',
@@ -1303,7 +1321,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  background: designChoice === 'manual' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.03)',
  color: designChoice === 'manual' ? '#fff' : '#aaa',
  border: 'none',
- borderBottom: designChoice === 'airbnb' ? '2px solid rgba(255,255,255,0.15)' : '2px solid var(--brand, #C47756)',
+ borderBottom: designChoice === 'airbnb' ? '2px solid rgba(255,255,255,0.15)' : '2px solid var(--brand, #c355c0)',
  borderRadius: '8px 8px 0 0',
  cursor: 'pointer',
  fontWeight: '600',
@@ -1525,7 +1543,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  saveBrandColor(val);
  }
  }}
- placeholder="#C47756"
+ placeholder="#c355c0"
  maxLength={7}
  className="popup-color-input"
  />

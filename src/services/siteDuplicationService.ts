@@ -96,7 +96,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
   }
 })();
 </script>
-    <style>:root{--brand:#C47756;--brand-hover:#B5684A;--brand-disabled:#D4A393;--font-accent:'Playfair Display',serif}</style>
+    <style>:root{--brand:#c355c0;--brand-hover:#b13eae;--brand-disabled:#d392d1;--font-accent:'Playfair Display',serif}</style>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -113,7 +113,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
     <meta name="twitter:image" content="{{OG_IMAGE}}" />
     <link rel="canonical" href="{{CANONICAL_URL}}" />
 {{NOINDEX}}{{GOOGLE_VERIFY}}
-    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1792723862186" />
+    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1797663958845" />
     <script>
     // Expose sidebar openers on window so static HTML buttons can call them
     window.__openGuestSidebar = function() {
@@ -132,7 +132,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1792723862186"></script>
+    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1797663958845"></script>
   </body>
 </html>`;
 
@@ -419,7 +419,7 @@ export function generateSiteHtml(template: string, data: NewSiteData): string {
   html = html.replace(/\{\{ACTIVITIES\}\}/g, '');
   html = html.replace(/\{\{LOCAL_AREA\}\}/g, '');
   html = html.replace(/\{\{GETTING_THERE\}\}/g, '');
-  html = html.replace(/\{\{BRAND_COLOR\}\}/g, '#C47756');
+  html = html.replace(/\{\{BRAND_COLOR\}\}/g, '#c355c0');
   html = html.replace(/\{\{PROPERTY_ID\}\}/g, '');
   html = html.replace(/\{\{SLUG\}\}/g, slug);
   return html;
