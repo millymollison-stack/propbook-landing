@@ -24,6 +24,7 @@ import { BookingCalendar } from '../components/BookingCalendar';
 import ReviewsList from '../components/ReviewsList';
 import ReviewForm from '../components/ReviewForm';
 import SiteDeletionBanner from '../components/SiteDeletionBanner';
+import { inferMediaType } from '../lib/mediaType';
 
 // ── Stripe success modal helpers ──────────────────────────────────
 
@@ -335,7 +336,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
         if (cached && cached.slug === effectiveSlug) {
           setProperty(cached as Property);
           useProperty.getState().setActiveProperty(cached as Property);
-          const imgList: PropertyImage[] = (cached.images || []).map((url: string, i: number) => ({ id: `img-${i}`, url, position: i }));
+          const imgList: PropertyImage[] = (cached.images || []).map((url: string, i: number) => ({ id: `img-${i}`, url, position: i, media_type: inferMediaType(url) }));
           setImages(imgList);
           // David: background images labeled via the gallery's "Use as
           // background" icon never showed up behind the calendar/amenities
@@ -499,7 +500,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
         if (imgData && imgData.length > 0) {
           imgList = imgData;
         } else if (propData.images && propData.images.length > 0) {
-          imgList = propData.images.map((url: string, i: number) => ({ id: `img-${i}`, url, position: i }));
+          imgList = propData.images.map((url: string, i: number) => ({ id: `img-${i}`, url, position: i, media_type: inferMediaType(url) }));
         }
         setImages(imgList);
 

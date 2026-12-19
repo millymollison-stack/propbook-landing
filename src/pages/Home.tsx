@@ -15,6 +15,7 @@ import { saveBrandColor } from '../lib/brandColor';
 import { applyFontAccent } from '../lib/fontAccent';
 import { hasAppearanceBeenEdited } from '../lib/appearanceGuard';
 import type { Property, PropertyImage, Booking, BlockedDate } from '../types';
+import { inferMediaType } from '../lib/mediaType';
 
 const SURF_HOUSE_BAJA_ID = 'efa8d280-afee-4971-9145-d591740f484d';
 
@@ -191,7 +192,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
           setProperty(bakedProp);
           setDefaultProperty(bakedProp);
           const bakedImgs: PropertyImage[] = (bakedProp.images as string[]).map((url: string, i: number) => ({
-            id: `baked-${i}`, url, position: i,
+            id: `baked-${i}`, url, position: i, media_type: inferMediaType(url),
           }));
           setImages(bakedImgs);
           setDefaultImages(bakedImgs);
@@ -300,7 +301,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
       if (imgData && imgData.length > 0) {
         imgList = imgData;
       } else if (propData.images && propData.images.length > 0) {
-        imgList = propData.images.map((url: string, i: number) => ({ id: `img-${i}`, url, position: i }));
+        imgList = propData.images.map((url: string, i: number) => ({ id: `img-${i}`, url, position: i, media_type: inferMediaType(url) }));
         console.log('[Home loadProperty] No property_images rows — using properties.images:', imgList.length);
       }
 
