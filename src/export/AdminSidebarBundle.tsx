@@ -289,7 +289,11 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
                 )}
               </div>
             )}
-            {canManage && booking.status === 'denied' && booking.payment_status === 'paid' && (
+            {/* David 2026-12-20: "You can have a refund button but only the admin
+                gets that button." canManage also includes a property owner managing
+                their own listing -- refunds (money movement) are restricted to the
+                real platform admin; cancelling (below) stays available to hosts too. */}
+            {isAdmin && booking.status === 'denied' && booking.payment_status === 'paid' && (
               <div className="mt-4 flex justify-center">
                 <button onClick={() => handleRefund(booking.id)} disabled={isRefunding === booking.id} className="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"><CreditCard className="h-4 w-4 mr-1" />{isRefunding === booking.id ? 'Processing...' : 'Process Refund'}</button>
               </div>
