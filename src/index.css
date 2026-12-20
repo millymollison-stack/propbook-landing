@@ -3089,6 +3089,7 @@ hr {
 }
 .seo-social-add-row {
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
@@ -3100,7 +3101,18 @@ hr {
    stays overridden here, plus the extra left padding/wrap below for the
    platform icon. */
 .seo-social-select-wrap {
+  /* David 2026-12-20: "icon placement for the social account selector is
+     off" -- .seo-social-add-row has no align-items set, so this wrapper
+     (a plain block div) stretched to match the tallest sibling in the flex
+     row while the native <select> inside kept its own intrinsic height and
+     sat at the top. The icon's top:50% was centering on that stretched
+     WRAPPER, not on the select itself, so it landed well below the text.
+     align-items:center on the row (above) stops any of the row's children
+     from stretching, and display:inline-flex here keeps this wrapper sized
+     to its own content (the select) rather than the row's width/height. */
   position: relative;
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
 }
 .seo-social-select-icon {
