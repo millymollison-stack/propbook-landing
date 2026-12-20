@@ -103,13 +103,23 @@ Deno.serve(async (req: Request) => {
 
     const paymentIntent = await stripe.paymentIntents.create(intentParams);
 
-    // Record intent on the booking row
+    // David/Claude 2026-12-20: "g1 made a booking marked pending, no card
+    // was ever entered, and it still shows Amount Paid $440 to both the
+    // guest and the admin." Root cause: amount_paid was being set here, to
+    // the full intended charge, at the moment the PaymentIntent is merely
+    // CREATED -- before the guest has entered a card, let alone before any
+    // money has actually moved (this is a manual-capture/auth-hold intent;
+    // nothing is captured until the host approves). amount_paid was never
+    // updated again after this, so an abandoned/never-paid booking showed
+    // a permanent, false "paid in full" amount forever. Stopped setting it
+    // here; the webhook's payment_intent.succeeded handler now sets it
+    // from Stripe's own amount_received once a charge actually completes.
+    // (David applied this fix directly in the Supabase dashboard; synced here.)
     await supabase
       .from("bookings")
       .update({
         stripe_payment_intent_id: paymentIntent.id,
         payment_status: "pending",
-        amount_paid: amountInCents,
         payment_created_at: new Date().toISOString(),
       })
       .eq("id", bookingId);

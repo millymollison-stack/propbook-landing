@@ -370,9 +370,17 @@ export default Deno.serve({ verifyJwt: false }, async (req: Request) => {
     case "payment_intent.succeeded": {
       const pi = event.data.object as Stripe.PaymentIntent;
       if (pi.metadata?.bookingId) {
+        // David/Claude 2026-12-20: amount_paid now comes from here (Stripe's
+        // own amount_received, the actual captured amount), not from
+        // create-payment-intent -- that set it to the full intended charge
+        // the moment the intent was merely created, before any card was
+        // entered or any capture happened, so an abandoned booking showed a
+        // permanent false "paid in full" amount. (David applied this fix
+        // directly in the Supabase dashboard; synced here.)
         await supabase.from("bookings").update({
           status: "approved",
           payment_status: "paid",
+          amount_paid: pi.amount_received,
           payment_completed_at: new Date().toISOString(),
         }).eq("stripe_payment_intent_id", pi.id);
       }
