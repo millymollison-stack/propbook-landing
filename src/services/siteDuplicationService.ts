@@ -113,7 +113,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
     <meta name="twitter:image" content="{{OG_IMAGE}}" />
     <link rel="canonical" href="{{CANONICAL_URL}}" />
 {{NOINDEX}}{{GOOGLE_VERIFY}}
-    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1797736701385" />
+    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1797738806193" />
     <script>
     // Expose sidebar openers on window so static HTML buttons can call them
     window.__openGuestSidebar = function() {
@@ -132,7 +132,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1797736701385"></script>
+    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1797738806193"></script>
   </body>
 </html>`;
 
@@ -286,6 +286,284 @@ A: Pet policies vary by property. Please check the property listing or contact t
 `;
 }
 
+
+/** Generate the generic guest WiFi sign-up page (props/<slug>/wifi/index.html).
+ *  One file serves every property -- it reads its own slug from
+ *  location.pathname at runtime, reads look/branding from the property's own
+ *  published page, and reads WiFi credentials live from the wifi-signup edge
+ *  function, which is driven directly by whatever SSID/password the owner
+ *  saved in the Guestlist panel's WiFi section for that property. So no
+ *  per-property templating is needed here -- the same static file works for
+ *  every slug, and it auto-links to each property's own Guestlist WiFi info.
+ *  If a property hasn't set up WiFi capture yet, the page just shows
+ *  "WiFi sign-up isn't set up for this property yet" instead of erroring.
+ *
+ *  David 2026-12-20: "I want this function to be active for all sites that
+ *  are created going forward. I want this to be auto linked to the info
+ *  plugged into the guestlist section of the sidebar." Previously this page
+ *  only existed because it had been hand-deployed directly on the server for
+ *  surfhousebaja; every other property had no WiFi page at all. Shipping it
+ *  from here means every publish (new site or republish) now deploys it
+ *  automatically to props/<slug>/wifi/index.html.
+ *
+ *  Includes the 2026-12-20 fix for the missing-background-image bug (a
+ *  property's main/hero media can be a video, which CSS background-image
+ *  can't render -- siteLook() now skips video entries) and the WiFi card
+ *  not being vertically centered (main{justify-content:center}). */
+export function generateWifiPageHtml(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Guest WiFi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;700&display=swap">
+<!-- Shared PropBook design system: .hero-title, .field-dark, .btn, val-color (--brand) -->
+<link rel="stylesheet" href="https://propbook.pro/dev/assets/index.css">
+<style>
+/*
+  PropBook guest WiFi page. One file serves every property:
+  /props/<slug>/wifi/index.html reads <slug> from the URL.
+  Look (photo, name, brand colour) is read from the property's own published
+  page (/props/<slug>/ window.__PROPERTY_DATA__), so it always matches the live
+  site. WiFi details come from the wifi-signup edge function; the password is
+  never in this file.
+  Uses the site's own classes: .hero-title (headline), .field-dark (inputs),
+  .btn (buttons, val-color = the live site's --brand).
+  Translation: the site's Elfsight translator (same widget as the site nav).
+*/
+:root{
+  --brand:#c355c0; --ink:#fff; --muted:rgba(255,255,255,.82); --err:#FFD2CC;
+  --font-accent:'Playfair Display'; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+body{background:#0b2230}
+.bg{position:fixed;inset:0;background:#0b2230 center/cover no-repeat;z-index:0}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.45) 100%)}
+main{position:relative;z-index:1;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:calc(24px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.card{width:100%;max-width:440px;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.15);border-radius:.5rem;padding:18px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:32px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;
+  background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);padding:5px 11px;border-radius:999px}
+.card h1.hero-title{text-align:center;width:100%;margin:0 !important;text-wrap:balance;color:#fff !important;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+.translate{min-height:28px;display:flex;justify-content:flex-start}
+/* tighten the shared stylesheet's global p/label spacing inside the card */
+.card p,.card label{margin:0 !important;padding:0 !important}
+.card form > div{gap:10px !important}
+.card label.f{gap:4px}
+p{margin:0}
+.muted{color:var(--muted);font-size:15px}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+.card .field-dark.field-dark{max-width:none;margin:0;font-size:16px}
+.card .btn{width:100%;max-width:none;margin:0}
+.card .btn:disabled{opacity:.6}
+.btn:focus-visible,.direct:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.err{color:var(--err);font-size:14px;font-weight:600}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.done{display:flex;flex-direction:column;gap:12px}
+.ok{display:flex;justify-content:center;align-items:center;gap:8px;font-family:var(--font-accent),serif;font-weight:400;font-size:24px;transform:scaleY(1.2)}
+.cred{background:#ffffff1a;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.cred span{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.cred .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cred b{font-size:20px;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.card .btn.copy{width:auto;padding:8px 14px;font-size:14px;white-space:nowrap;flex:none}
+.steps{font-size:15px;line-height:1.45;text-align:center;color:var(--muted)}
+.card .btn.direct{display:block;text-decoration:none;font-size:1rem}
+.foot{text-align:center;font-size:12px;color:rgba(255,255,255,.75);margin-top:16px}
+.foot a{color:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.card{animation:up .35s ease-out both}@keyframes up{from{transform:translateY(8px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<div class="bg" id="bg" aria-hidden="true"></div>
+<main>
+  <div class="card">
+    <div class="top">
+      <div class="translate"><div class="elfsight-app-723b3461-972c-4953-af10-a9662ce4a71b" data-elfsight-app-lazy></div></div>
+      <span class="badge"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 18.5a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5Zm0-5a6.5 6.5 0 0 1 4.6 1.9l-1.4 1.4a4.5 4.5 0 0 0-6.4 0l-1.4-1.4A6.5 6.5 0 0 1 12 13.5Zm0-5a11.5 11.5 0 0 1 8.1 3.4l-1.4 1.4a9.5 9.5 0 0 0-13.4 0l-1.4-1.4A11.5 11.5 0 0 1 12 8.5Zm0-5c4.4 0 8.4 1.8 11.3 4.7l-1.4 1.4A14 14 0 0 0 12 5.5a14 14 0 0 0-9.9 4.1L.7 8.2A16 16 0 0 1 12 3.5Z"/></svg><span data-t="badge">Guest WiFi</span></span>
+    </div>
+    <h1 id="title" class="hero-title">Welcome!</h1>
+
+    <!-- Step 1: sign up -->
+    <form id="form" novalidate>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <p class="muted" id="welcome" data-t="sub">Tell us who's staying and we'll show you the WiFi password.</p>
+        <label class="f"><span data-t="name">Guest's name</span>
+          <input id="name" name="name" type="text" class="field-dark" autocomplete="name" required maxlength="120">
+        </label>
+        <label class="f"><span data-t="email">Guest's email</span>
+          <input id="email" name="email" type="email" class="field-dark" autocomplete="email" inputmode="email" required maxlength="254">
+        </label>
+        <label class="hp" aria-hidden="true">Website<input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></label>
+        <p class="err" id="err" role="alert" hidden></p>
+        <button class="btn" id="go" type="submit" data-t="cta">Show WiFi password</button>
+      </div>
+    </form>
+
+    <!-- Step 2: WiFi details -->
+    <section class="done" id="done" hidden aria-live="polite">
+      <p class="ok"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brand)"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="okT">You're all set</span></p>
+      <div class="cred"><span data-t="net">Network</span><div class="row"><b id="ssid"></b><button class="btn copy" type="button" data-copy="ssid" data-t="copy">Copy</button></div></div>
+      <div class="cred"><span data-t="pw">Password</span><div class="row"><b id="pw"></b><button class="btn copy" type="button" data-copy="pw" data-t="copy">Copy</button></div></div>
+      <p class="steps" data-t="steps">Copy the password, then open Settings → WiFi, pick the network above and paste.</p>
+      <a class="btn direct" id="direct" href="#" hidden><span data-t="direct">Loved it here? Book direct next time</span></a>
+    </section>
+  </div>
+  <p class="foot"><a href="https://propbook.pro">Powered by PropBook</a></p>
+</main>
+
+<script>
+(function () {
+  // ---- Settings -----------------------------------------------------------
+  var FN = "https://jtzagpbdrqfifdisxipr.supabase.co/functions/v1/wifi-signup";
+  // -------------------------------------------------------------------------
+
+  var m = location.pathname.match(/\/props\/([^\/]+)\/wifi/i);
+  var slug = ((m && m[1]) || new URLSearchParams(location.search).get("slug") || "").toLowerCase();
+  var lang = "en"; // other languages: the Elfsight translator in the top-right
+  var info = null;
+
+  var T = {
+    en: {
+      badge: "Guest WiFi", welcomeTo: "Welcome to ", sub: "Tell us who's staying and we'll show you the WiFi password.",
+      name: "Guest's name", email: "Guest's email",
+      optin: "Send me occasional offers to book direct next time (better rates, no Airbnb fees). Unsubscribe any time.",
+      cta: "Show WiFi password", wait: "One moment…",
+      okT: "You're all set", net: "Network", pw: "Password", copy: "Copy", copied: "Copied",
+      steps: "Copy the password, then open Settings → WiFi, pick the network above and paste.",
+      direct: "Loved it here? Book direct next time",
+      eName: "Please add your name.", eEmail: "Please check your email address.", eNet: "Couldn't connect. Check your signal and try again.",
+      eSetup: "WiFi sign-up isn't set up for this property yet. Please ask your host."
+    },
+    es: {
+      badge: "WiFi para huéspedes", welcomeTo: "¡Bienvenido a ", sub: "Dinos quién se hospeda y te mostramos la contraseña del WiFi.",
+      name: "Nombre del huésped", email: "Correo del huésped",
+      optin: "Envíenme ofertas ocasionales para reservar directo la próxima vez (mejores tarifas, sin comisiones de Airbnb). Puedo darme de baja cuando quiera.",
+      cta: "Ver contraseña del WiFi", wait: "Un momento…",
+      okT: "¡Listo!", net: "Red", pw: "Contraseña", copy: "Copiar", copied: "Copiado",
+      s1: "Copia la contraseña.", s2: "Abre Ajustes → WiFi.", s3: "Elige la red de arriba y pega.",
+      direct: "¿Te encantó? Reserva directo la próxima vez",
+      eName: "Por favor escribe tu nombre.", eEmail: "Revisa tu correo electrónico.", eNet: "No se pudo conectar. Revisa la señal e inténtalo de nuevo.",
+      eSetup: "El registro de WiFi aún no está activo para esta propiedad. Pregunta a tu anfitrión."
+    }
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  function render() {
+    var t = T[lang];
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-t]").forEach(function (el) {
+      var k = el.getAttribute("data-t");
+      if (t[k] && typeof t[k] === "string") el.textContent = t[k];
+    });
+    document.querySelectorAll("[data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.lang === lang)); });
+    var name = (info && info.title) || "";
+    $("title").textContent = name ? (lang === "es" ? t.welcomeTo + name + "!" : t.welcomeTo + name + "!") : (lang === "es" ? "¡Bienvenido!" : "Welcome!");
+  }
+
+  function showErr(msg) { var e = $("err"); e.textContent = msg; e.hidden = !msg; }
+
+  document.querySelectorAll("[data-lang]").forEach(function (b) {
+    b.addEventListener("click", function () { lang = b.dataset.lang; render(); });
+  });
+
+  // Load branding
+  function brand(d) {
+    info = d;
+    var r = document.documentElement.style;
+    if (d.brand_color && /^#[0-9a-f]{3,8}$/i.test(d.brand_color)) r.setProperty("--brand", d.brand_color);
+    if (d.hero_image) $("bg").style.backgroundImage = 'url("' + d.hero_image.replace(/"/g, "%22") + '")';
+    if (d.title) document.title = d.title + " · WiFi";
+    if (d.site_url) { $("direct").href = d.site_url.replace(/\/?$/, "/"); $("direct").hidden = false; }
+    render();
+  }
+
+  // Match the live site exactly: read its published look (same origin).
+  function siteLook() {
+    return fetch("/props/" + encodeURIComponent(slug) + "/", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (html) {
+        var m2 = html.match(/window\.__PROPERTY_DATA__\s*=\s*(\{[\s\S]*?\});\s*<\/script>/);
+        if (!m2) return null;
+        var d = JSON.parse(m2[1]);
+        // David/Claude 2026-12-20: "opened a page without a background image."
+        // The site's main/hero photo can be a VIDEO (media_type:'video') --
+        // CSS background-image can't render that, so picking is_main alone
+        // silently produced no background at all whenever the property's
+        // main media happened to be a video. Prefer a non-video is_main
+        // image, then fall back to the first real image in the gallery,
+        // before finally falling back to the wifi-signup response's own
+        // hero_image (unchanged).
+        var imgs = (d.propertyImages || []).filter(function (i) { return i.media_type !== "video"; });
+        var bgImg = imgs.filter(function (i) { return i.is_main; })[0] || imgs[0];
+        return { brand_color: d.brand_color, hero_image: (bgImg && bgImg.url) || d.hero_image, title: d.property_title || d.title };
+      })
+      .catch(function () { return null; });
+  }
+
+  render();
+  if (!slug) { showErr(T[lang].eSetup); $("go").disabled = true; }
+  else fetch(FN + "?slug=" + encodeURIComponent(slug))
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) {
+      if (x.ok) return siteLook().then(function (look) {
+        var d = x.j;
+        if (look) { if (look.brand_color) d.brand_color = look.brand_color; if (look.hero_image) d.hero_image = look.hero_image; if (look.title) d.title = look.title; }
+        brand(d);
+      });
+      else if (x.j.error === "not_set_up") { showErr(T[lang].eSetup); $("go").disabled = true; } })
+    .catch(function () { /* page still works with default look */ });
+
+  // Submit
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var t = T[lang];
+    var name = $("name").value.trim(), email = $("email").value.trim();
+    if (!name) { showErr(t.eName); $("name").focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showErr(t.eEmail); $("email").focus(); return; }
+    showErr("");
+    var go = $("go"); go.disabled = true; go.textContent = t.wait;
+    fetch(FN, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: slug, name: name, email: email, marketing_opt_in: false, lang: lang, website: $("website").value })
+    })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) {
+      if (!x.ok) {
+        var e = x.j && x.j.error;
+        showErr(e === "bad_email" ? t.eEmail : e === "name_required" ? t.eName : e === "not_set_up" ? t.eSetup : t.eNet);
+        go.disabled = false; go.textContent = t.cta; return;
+      }
+      $("ssid").textContent = x.j.ssid; $("pw").textContent = x.j.password;
+      $("form").hidden = true; $("done").hidden = false;
+      try { localStorage.setItem("pb-wifi-" + slug, "1"); } catch (_) {}
+    })
+    .catch(function () { showErr(t.eNet); go.disabled = false; go.textContent = t.cta; });
+  });
+
+  // Copy buttons
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var el = $(b.dataset.copy), txt = el.textContent;
+      function done() { b.textContent = T[lang].copied; setTimeout(function () { b.textContent = T[lang].copy; }, 1500); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, sel); else sel();
+      function sel() { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    });
+  });
+})();
+</script>
+<script src="https://elfsightcdn.com/platform.js" async></script>
+</body>
+</html>`;
+}
 
 export interface ScrapedData {
   title: string;
@@ -572,6 +850,10 @@ export async function duplicateSiteAfterPayment(
   if (toggles.generate_sitemap_xml) { try { seoFiles['sitemap.xml'] = generateSitemapXml(seoData); } catch {} }
   if (toggles.generate_llms_txt) { try { seoFiles['llms.txt'] = generateLlmsTxt(seoData); } catch {} }
   if (toggles.generate_faq_ai_txt) { try { seoFiles['faq-ai.txt'] = generateFaqAiTxt(seoData); } catch {} }
+
+  // Unconditional (not behind a toggle) -- same reasoning as .htaccess below:
+  // every property needs a working WiFi page, it's not an SEO option.
+  try { seoFiles['wifi/index.html'] = generateWifiPageHtml(); } catch {}
 
   // Always (re)write a SPA-fallback .htaccess alongside index.html. Without
   // this, any nested path under the property's own folder -- /auth/confirm
