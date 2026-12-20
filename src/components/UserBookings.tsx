@@ -10,15 +10,17 @@ interface UserBookingsProps {
   bookings: (Booking & { property: Property; user: Profile })[];
   onUpdateStatus?: (bookingId: string, status: 'approved' | 'denied', reason?: string) => Promise<void>;
   onRefund?: (bookingId: string) => Promise<void>;
+  onCancelBooking?: (bookingId: string) => Promise<void>;
 }
 
-const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRefund }: UserBookingsProps) {
+const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRefund, onCancelBooking }: UserBookingsProps) {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [denialReason, setDenialReason] = useState('');
   const [showDenialModal, setShowDenialModal] = useState<string | null>(null);
   const [hostProfiles, setHostProfiles] = useState<Record<string, Profile>>({});
   const [isUpdating, setIsUpdating] = useState(false);
   const [isRefunding, setIsRefunding] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState<string | null>(null);
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
 
@@ -89,6 +91,24 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
       alert('Failed to process refund. Please try again.');
     } finally {
       setIsRefunding(null);
+    }
+  };
+
+  const handleCancelBooking = async (bookingId: string) => {
+    if (!onCancelBooking) return;
+
+    if (!confirm("Cancel this booking? This frees up the dates but does NOT process a refund -- you'll need to refund the guest yourself if needed.")) {
+      return;
+    }
+
+    setIsCancelling(bookingId);
+    try {
+      await onCancelBooking(bookingId);
+    } catch (error) {
+      console.error('Failed to cancel booking:', error);
+      alert('Failed to cancel booking. Please try again.');
+    } finally {
+      setIsCancelling(null);
     }
   };
 
@@ -361,14 +381,7 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
               )
             )}
 
-            {/* David/Claude 2026-12-20: this only ever covered a booking that was
-                paid, then separately marked denied -- there was no button anywhere
-                to cancel a normal approved+paid reservation (process-refund already
-                does both the Stripe refund AND sets status to 'cancelled' in one
-                call, so cancelling without a button here always skipped the refund).
-                Same button/handler, just also shown for the common case: an
-                approved, already-paid booking. */}
-            {isAdmin && (booking.status === 'denied' || booking.status === 'approved') && booking.payment_status === 'paid' && (
+            {isAdmin && booking.status === 'denied' && booking.payment_status === 'paid' && (
               <div className="mt-4 flex justify-center">
                 <button
                   onClick={() => handleRefund(booking.id)}
@@ -376,7 +389,24 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
                   className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400"
                 >
                   <CreditCard className="h-4 w-4 mr-1" />
-                  {isRefunding === booking.id ? 'Processing...' : booking.status === 'approved' ? 'Cancel & Refund' : 'Process Refund'}
+                  {isRefunding === booking.id ? 'Processing...' : 'Process Refund'}
+                </button>
+              </div>
+            )}
+            {/* David/Claude 2026-12-20: cancelling an approved booking must NOT
+                trigger a refund -- David wants hosts to handle refunds
+                themselves. This just frees the dates (status -> 'cancelled');
+                it never touches Stripe or payment_status. Same red/X styling
+                as the existing Deny button above. */}
+            {isAdmin && booking.status === 'approved' && (
+              <div className="mt-4 flex justify-center">
+                <button
+                  onClick={() => handleCancelBooking(booking.id)}
+                  disabled={isCancelling === booking.id}
+                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400"
+                >
+                  <X className="h-4 w-4 mr-1" />
+                  {isCancelling === booking.id ? 'Cancelling...' : 'Cancel Booking'}
                 </button>
               </div>
             )}

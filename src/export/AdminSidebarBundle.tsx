@@ -74,13 +74,14 @@ interface UserBookingsProps {
   bookings: (Booking & { property: Property; user: Profile })[];
   onUpdateStatus?: (bookingId: string, status: 'approved' | 'denied', reason?: string) => Promise<void>;
   onRefund?: (bookingId: string) => Promise<void>;
+  onCancelBooking?: (bookingId: string) => Promise<void>;
   // True for platform staff OR the account that owns this property — lets a non-admin
   // owner see guest details and approve/deny/refund bookings on their own property,
   // instead of being shown the "my own bookings as a guest" view.
   canManageProperty?: boolean;
 }
 
-const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRefund, canManageProperty: canManagePropertyProp }: UserBookingsProps) {
+const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRefund, onCancelBooking, canManageProperty: canManagePropertyProp }: UserBookingsProps) {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [denialReason, setDenialReason] = useState('');
   const [_isAccessDenied, _setIsAccessDenied] = useState(false);
@@ -89,6 +90,7 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
   const [guestProfile, _setGuestProfile] = useState<Profile | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isRefunding, setIsRefunding] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState<string | null>(null);
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   // Staff admin OR the property's owner — both should see guest details and manage bookings.
@@ -118,6 +120,15 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
     try { await onRefund(bookingId); alert('Refund processed successfully'); }
     catch { alert('Failed to process refund. Please try again.'); }
     finally { setIsRefunding(null); }
+  };
+
+  const handleCancelBooking = async (bookingId: string) => {
+    if (!onCancelBooking) return;
+    if (!confirm("Cancel this booking? This frees up the dates but does NOT process a refund -- you'll need to refund the guest yourself if needed.")) return;
+    setIsCancelling(bookingId);
+    try { await onCancelBooking(bookingId); }
+    catch { alert('Failed to cancel booking. Please try again.'); }
+    finally { setIsCancelling(null); }
   };
 
   const filteredBookings = useMemo(() => {
@@ -278,14 +289,18 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
                 )}
               </div>
             )}
-            {/* David/Claude 2026-12-20: widened from status==='denied' only -- that
-                left no way to cancel a normal approved+paid booking at all, and
-                process-refund already does the Stripe refund AND sets status to
-                'cancelled' in one call, so there was never a button that actually
-                reached it for the common case. Same button/handler either way. */}
-            {canManage && (booking.status === 'denied' || booking.status === 'approved') && booking.payment_status === 'paid' && (
+            {canManage && booking.status === 'denied' && booking.payment_status === 'paid' && (
               <div className="mt-4 flex justify-center">
-                <button onClick={() => handleRefund(booking.id)} disabled={isRefunding === booking.id} className="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"><CreditCard className="h-4 w-4 mr-1" />{isRefunding === booking.id ? 'Processing...' : booking.status === 'approved' ? 'Cancel & Refund' : 'Process Refund'}</button>
+                <button onClick={() => handleRefund(booking.id)} disabled={isRefunding === booking.id} className="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"><CreditCard className="h-4 w-4 mr-1" />{isRefunding === booking.id ? 'Processing...' : 'Process Refund'}</button>
+              </div>
+            )}
+            {/* David/Claude 2026-12-20: cancelling an approved booking must NOT
+                trigger a refund -- hosts handle refunds themselves. Just frees
+                the dates (status -> 'cancelled'), never touches Stripe. Same
+                red/X styling as the existing Deny button. */}
+            {canManage && booking.status === 'approved' && (
+              <div className="mt-4 flex justify-center">
+                <button onClick={() => handleCancelBooking(booking.id)} disabled={isCancelling === booking.id} className="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"><X className="h-4 w-4 mr-1" />{isCancelling === booking.id ? 'Cancelling...' : 'Cancel Booking'}</button>
               </div>
             )}
           </div>
@@ -2392,6 +2407,21 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
     } catch (err) { setBookingError(err instanceof Error ? err.message : 'Refund failed'); throw err; } finally { setBookingsLoading(false); }
   };
 
+  // David/Claude 2026-12-20: "I did not want to trigger a refund when it
+  // cancels. I would want hosts to take care of that themselves." This is
+  // deliberately plain -- no Stripe call at all, just frees the dates. The
+  // existing "Process Refund" button/flow above is still there, unchanged,
+  // for whenever a host does want to issue one.
+  const handleCancelBooking = async (bookingId: string) => {
+    if (!user || (user.role !== 'admin' && !canManageProperty)) return;
+    setBookingsLoading(true);
+    try {
+      const { error } = await supabase.from('bookings').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', bookingId);
+      if (error) throw error;
+      await loadData();
+    } catch (err) { setBookingError(errorMessage(err, 'Failed to cancel booking')); } finally { setBookingsLoading(false); }
+  };
+
   const toggleSection = (section: Section) => {
     if (section === 'bookings') { onClose(); navigate('/admin'); return; }
     if (section === 'edit') { setIsEditing(prev => !prev); return; }
@@ -2630,7 +2660,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
                     reporting the failure. Now the error shows as a banner above
                     the list, which always still renders. */}
                 {bookingError && <p className="text-sm text-red-600 p-4">{bookingError}</p>}
-                <UserBookings bookings={sortedBookings} onUpdateStatus={handleUpdateBookingStatus} onRefund={handleRefund} canManageProperty={canManageProperty} />
+                <UserBookings bookings={sortedBookings} onUpdateStatus={handleUpdateBookingStatus} onRefund={handleRefund} onCancelBooking={handleCancelBooking} canManageProperty={canManageProperty} />
               </div>
             )}
           </div>

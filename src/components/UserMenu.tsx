@@ -282,6 +282,24 @@ export function UserMenu() {
     }
   };
 
+  // David/Claude 2026-12-20: cancelling must not auto-refund -- hosts handle
+  // refunds themselves. Plain status update, no Stripe call.
+  const handleCancelBooking = async (bookingId: string) => {
+    if (!user || (!isAdmin && !isSaaSAdmin)) return;
+
+    setBookingError(null);
+    setBookingsLoading(true);
+    try {
+      const { error } = await supabase.from('bookings').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', bookingId);
+      if (error) throw error;
+      await loadBookings();
+    } catch (err) {
+      setBookingError(errorMessage(err, 'Failed to cancel booking'));
+    } finally {
+      setBookingsLoading(false);
+    }
+  };
+
   const handleProfileUpdate = async () => {
     if (!user) return;
 
@@ -371,6 +389,7 @@ export function UserMenu() {
 
   const bookingStatusHandler = (isAdmin || isSaaSAdmin) ? handleUpdateBookingStatus : undefined;
   const refundHandler = (isAdmin || isSaaSAdmin) ? handleRefund : undefined;
+  const cancelBookingHandler = (isAdmin || isSaaSAdmin) ? handleCancelBooking : undefined;
 
   return (
     <>
@@ -758,6 +777,7 @@ export function UserMenu() {
                   bookings={bookings}
                   onUpdateStatus={bookingStatusHandler}
                   onRefund={refundHandler}
+                  onCancelBooking={cancelBookingHandler}
                 />
               ) : null}
             </div>
