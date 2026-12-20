@@ -222,10 +222,18 @@ export function BookingCalendar({
     to: parseISO(blocked.end_date)
   }));
 
+  // David/Claude 2026-12-20: blocked days were in `disabled` unconditionally,
+  // which stops react-day-picker from firing onDayClick on them at all --
+  // the library skips click handling for disabled days before our own
+  // isAdmin/blocked checks in onDayClick ever run. That's why clicking a
+  // blocked date to unblock it did nothing, silently, even when properly
+  // signed in as the property admin: there was nothing to click. Guests
+  // still can't select/book a blocked range (unchanged), but an admin now
+  // needs blocked days to stay clickable so the unblock popup can open.
   const disabledDays = [
     { before: new Date() },
     ...approvedBookings, // Only approved bookings block dates
-    ...blockedRanges
+    ...(isAdmin ? [] : blockedRanges)
   ];
 
   const modifiers = {
