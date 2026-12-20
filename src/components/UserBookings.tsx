@@ -361,7 +361,14 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
               )
             )}
 
-            {isAdmin && booking.status === 'denied' && booking.payment_status === 'paid' && (
+            {/* David/Claude 2026-12-20: this only ever covered a booking that was
+                paid, then separately marked denied -- there was no button anywhere
+                to cancel a normal approved+paid reservation (process-refund already
+                does both the Stripe refund AND sets status to 'cancelled' in one
+                call, so cancelling without a button here always skipped the refund).
+                Same button/handler, just also shown for the common case: an
+                approved, already-paid booking. */}
+            {isAdmin && (booking.status === 'denied' || booking.status === 'approved') && booking.payment_status === 'paid' && (
               <div className="mt-4 flex justify-center">
                 <button
                   onClick={() => handleRefund(booking.id)}
@@ -369,7 +376,7 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
                   className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400"
                 >
                   <CreditCard className="h-4 w-4 mr-1" />
-                  {isRefunding === booking.id ? 'Processing...' : 'Process Refund'}
+                  {isRefunding === booking.id ? 'Processing...' : booking.status === 'approved' ? 'Cancel & Refund' : 'Process Refund'}
                 </button>
               </div>
             )}

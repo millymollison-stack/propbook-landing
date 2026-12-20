@@ -278,9 +278,14 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
                 )}
               </div>
             )}
-            {canManage && booking.status === 'denied' && booking.payment_status === 'paid' && (
+            {/* David/Claude 2026-12-20: widened from status==='denied' only -- that
+                left no way to cancel a normal approved+paid booking at all, and
+                process-refund already does the Stripe refund AND sets status to
+                'cancelled' in one call, so there was never a button that actually
+                reached it for the common case. Same button/handler either way. */}
+            {canManage && (booking.status === 'denied' || booking.status === 'approved') && booking.payment_status === 'paid' && (
               <div className="mt-4 flex justify-center">
-                <button onClick={() => handleRefund(booking.id)} disabled={isRefunding === booking.id} className="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"><CreditCard className="h-4 w-4 mr-1" />{isRefunding === booking.id ? 'Processing...' : 'Process Refund'}</button>
+                <button onClick={() => handleRefund(booking.id)} disabled={isRefunding === booking.id} className="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"><CreditCard className="h-4 w-4 mr-1" />{isRefunding === booking.id ? 'Processing...' : booking.status === 'approved' ? 'Cancel & Refund' : 'Process Refund'}</button>
               </div>
             )}
           </div>
