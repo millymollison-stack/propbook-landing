@@ -31,7 +31,7 @@ interface BookingCalendarProps {
   // property prop (full Property object, just narrowly typed here before)
   // rather than threading two more top-level props through Home.tsx/
   // CustomerSite.tsx -- see calculateTotalPrice below.
-  property: { id: string; title: string; weekend_price?: number | null; cleaning_fee?: number | null };
+  property: { id: string; title: string; weekend_price?: number | null; cleaning_fee?: number | null; owner_id?: string | null };
   pricePerNight: number;
   maxGuests: number;
   // David 2026-10-27: "blocks interactions for guests" during a property's
@@ -118,7 +118,20 @@ export function BookingCalendar({
   const authTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  // David/Claude 2026-12-20: "I just blocked some dates as user g1 on
+  // surfhousebaja. G1 is not the admin." g1 is role:'admin' -- every
+  // paying subscriber gets that platform-wide (see AGENTS.md/stability
+  // plan) because g1 owns their OWN property -- but this check had no
+  // per-property scoping, so that same global flag let g1 block/unblock
+  // dates on *any* property's live calendar, surfhousebaja included, not
+  // just the one they actually own. Same class of bug already fixed
+  // elsewhere for the same reason (App.tsx's property-conflict modal,
+  // emailService.ts's host-contact lookup) -- CustomerSite.tsx already
+  // computes this correctly for its own purposes (auth.user.id ===
+  // property.owner_id) but never passed it down here, where this
+  // component had its own, unscoped, role-only copy. Scoped to ownership
+  // of *this* property instead.
+  const isAdmin = !!(user && property?.owner_id && user.id === property.owner_id);
   const [adminProfile, setAdminProfile] = useState<any>(null);
   // David 2026-09-22: fix for "calendar doesn't show yellow/red after booking" —
   // the `bookings` array is a prop fetched once by the parent page; this component's
