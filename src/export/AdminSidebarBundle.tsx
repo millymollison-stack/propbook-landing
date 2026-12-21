@@ -17,6 +17,8 @@ import { EmailNotificationService } from '../services/emailService';
 import { describeInvokeError, errorMessage } from '../utils/bookingErrors';
 import { SeoSection, type SocialLinks } from './SeoSection';
 import { WifiGuestsPanel } from '../components/WifiGuestsPanel';
+import { WalkthroughPanel } from '../features/walkthrough/WalkthroughPanel';
+import { WALKTHROUGH_ENABLED } from '../features/walkthrough/config';
 
 // ─────────────────────────────────────────────
 // SECTION 1 — Extended Profile (app type + services fields)
@@ -1442,7 +1444,7 @@ interface AdminSidebarProps {
   setShowGetSite?: (v: boolean) => void;
 }
 
-type Section = 'bookings' | 'property' | 'management' | 'edit' | 'website' | 'wifi' | 'seo' | 'contact' | 'banking' | 'promotion' | 'subscription';
+type Section = 'bookings' | 'property' | 'management' | 'edit' | 'website' | 'wifi' | 'walkthrough' | 'seo' | 'contact' | 'banking' | 'promotion' | 'subscription';
 
 interface NextBooking {
   guestName: string; location: string; guestCount: number; nights: number;
@@ -2441,6 +2443,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
         { key: 'management', label: 'Management' },
         { key: 'website', label: 'Website' },
         { key: 'wifi', label: 'Guestlist' },
+        ...(WALKTHROUGH_ENABLED ? [{ key: 'walkthrough' as Section, label: 'Walkthrough' }] : []),
         { key: 'seo', label: 'SEO' },
         { key: 'contact', label: 'Contact' },
         { key: 'banking', label: 'Banking' },
@@ -2773,6 +2776,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
                     {key === 'management' && <ManagementSection isEditing={isEditing} fields={propFields} onChange={setPropFields} effectivePlan={effectivePlan} />}
                     {key === 'website' && <WebsiteSection serverIp={property?.server_ip ?? sidebarPropertyDataRef.current?.server_ip} siteUrl={property?.site_url ?? sidebarPropertyDataRef.current?.site_url} websiteName={property?.name ?? sidebarPropertyDataRef.current?.name ?? property?.title ?? sidebarPropertyDataRef.current?.title} propertySlug={property?.slug ?? sidebarPropertyDataRef.current?.slug} propertyId={property?.id ?? sidebarPropertyDataRef.current?.id} effectivePlan={effectivePlan} customDomain={property?.custom_domain ?? sidebarPropertyDataRef.current?.custom_domain} customDomainStatus={property?.custom_domain_status ?? sidebarPropertyDataRef.current?.custom_domain_status} customDomainError={property?.custom_domain_error ?? sidebarPropertyDataRef.current?.custom_domain_error} />}
                     {key === 'wifi' && <WifiGuestsPanel property={property ?? sidebarPropertyDataRef.current} />}
+                    {key === 'walkthrough' && <WalkthroughPanel property={property ?? sidebarPropertyDataRef.current} effectivePlan={effectivePlan} />}
                     {key === 'seo' && <SeoSection fields={seoFields} onChange={setSeoFields} images={property?.images ?? sidebarPropertyDataRef.current?.images} isEditing={isEditing} />}
                     {key === 'contact' && <ContactSection user={displayUser} isEditing={isEditing} fields={contactFields} onChange={setContactFields} userProperties={userProperties} activeProperty={activeProperty} showPropertySwitcher={showPropertySwitcher} setShowPropertySwitcher={setShowPropertySwitcher} handleSwitchProperty={handleSwitchProperty} />}
                     {key === 'banking' && <BankingSection connectData={connectData} connectLoading={connectLoading} connectOnboarding={connectOnboarding} payoutLoading={payoutLoading} payoutSuccess={payoutSuccess} onOnboard={handleConnectOnboard} onRequestPayout={handleRequestPayout} />}

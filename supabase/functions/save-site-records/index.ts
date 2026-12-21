@@ -214,6 +214,16 @@ Deno.serve(async (req: Request) => {
       }, { onConflict: "user_id" });
     if (onboardingError) console.warn("[save-site-records] onboarding upsert warning:", onboardingError.message);
 
+    // Walkthrough auto-build (see generate-walkthrough). Fire-and-forget: never blocks or fails
+    // the save. The function itself checks the kill switch, draft status, caps and idempotency.
+    try {
+      fetch(`${supabaseUrl}/functions/v1/generate-walkthrough`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${supabaseKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start", kind: "auto", propertyId: propertyRecord.id }),
+      }).catch(() => {});
+    } catch (_) { /* ignore */ }
+
     return new Response(JSON.stringify({ propertyId: propertyRecord.id, siteUrl, slug: propertyRecord.slug }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
