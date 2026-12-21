@@ -1,11 +1,11 @@
 // Sidebar section "Walkthrough". Standalone: only needs the property and the
 // effective plan. Built from existing sidebar classes (sb-field-row,
 // sb-h4-grey) and the same outline-button style WifiGuestsPanel uses.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Property } from '../../types';
 import { WALKTHROUGH_ENABLED, hasWalkthroughAccess } from './config';
 import {
-  getLatestJob, pollWalkthrough, saveWalkthrough, startWalkthrough,
+  getLatestJob, getLatestRequest, requestWalkthrough, saveWalkthrough,
   type WalkthroughJob,
 } from './walkthroughService';
 
@@ -21,30 +21,21 @@ const noteStyle: React.CSSProperties = { fontSize: '0.8rem', color: '#6b7280', l
 
 export function WalkthroughPanel({ property, effectivePlan }: { property: Property; effectivePlan?: string | null }) {
   const [job, setJob] = useState<WalkthroughJob | null>(null);
+  const [requested, setRequested] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const allowed = hasWalkthroughAccess(property?.slug, effectivePlan);
 
   useEffect(() => {
     if (!WALKTHROUGH_ENABLED || !allowed || !property?.id) return;
     let cancelled = false;
     getLatestJob(property.id).then(j => { if (!cancelled) setJob(j); });
+    getLatestRequest(property.id).then(r => {
+      // A request made in the last 24 hours still counts as "sent".
+      if (!cancelled && r && Date.now() - new Date(r).getTime() < 24 * 3600_000) setRequested(true);
+    });
     return () => { cancelled = true; };
   }, [property?.id, allowed]);
-
-  // Poll while a job is pending.
-  useEffect(() => {
-    if (timer.current) { clearInterval(timer.current); timer.current = null; }
-    if (job?.status !== 'pending') return;
-    timer.current = setInterval(async () => {
-      try {
-        const r = await pollWalkthrough(job.id);
-        if (r?.job) setJob(r.job);
-      } catch (e: any) { setMsg(e.message); }
-    }, 10000);
-    return () => { if (timer.current) clearInterval(timer.current); };
-  }, [job?.id, job?.status]);
 
   if (!WALKTHROUGH_ENABLED) return null;
 
@@ -59,54 +50,49 @@ export function WalkthroughPanel({ property, effectivePlan }: { property: Proper
     );
   }
 
-  const run = async (fn: () => Promise<any>, after?: (r: any) => void) => {
+  const request = async () => {
     setBusy(true); setMsg('');
-    try { const r = await fn(); if (r?.job) setJob(r.job); after?.(r); }
+    try { await requestWalkthrough(property.id); setRequested(true); }
+    catch (e: any) { setMsg(e.message || 'Something went wrong. Please try again.'); }
+    finally { setBusy(false); }
+  };
+  const save = async () => {
+    if (!job) return;
+    setBusy(true); setMsg('');
+    try { const r = await saveWalkthrough(job.id); if (r?.job) setJob(r.job); setMsg('Saved to your gallery'); }
     catch (e: any) { setMsg(e.message || 'Something went wrong'); }
     finally { setBusy(false); }
   };
-
-  const create = () => run(() => startWalkthrough(property.id));
-  const save = () => job && run(() => saveWalkthrough(job.id), () => setMsg('Saved to your gallery'));
+  const hasVideo = (job?.status === 'completed' || job?.status === 'saved') && !!job.result_url;
 
   return (
     <div style={{ paddingTop: 4 }}>
       <p style={noteStyle}>
-        We build a 30 second silent walkthrough from your photos, starting outside and moving through the house.
+        Build a 30 second video walkthrough of your property.
       </p>
 
-      {!job && (
-        <button type="button" onClick={create} disabled={busy} style={{ ...brandBtnStyle, opacity: busy ? 0.6 : 1 }}>
-          {busy ? 'Starting…' : 'Request Video'}
-        </button>
-      )}
-
-      {job?.status === 'pending' && (
-        <div className="sb-field-row">
-          <h4 className="sb-h4-grey">Building your walkthrough</h4>
-          <p className="sb-field-value-muted">This usually takes a few minutes. You can leave this open.</p>
-        </div>
-      )}
-
-      {(job?.status === 'completed' || job?.status === 'saved') && job.result_url && (
-        <div>
-          <video src={job.result_url} controls muted loop playsInline style={{ width: '100%', borderRadius: 6, background: '#000' }} />
-          <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            {job.status === 'completed' && (
+      {hasVideo && (
+        <div style={{ marginBottom: 12 }}>
+          <video src={job!.result_url!} controls muted loop playsInline style={{ width: '100%', borderRadius: 6, background: '#000' }} />
+          {job!.status === 'completed' && (
+            <div style={{ marginTop: 12 }}>
               <button type="button" onClick={save} disabled={busy} style={{ ...brandBtnStyle, opacity: busy ? 0.6 : 1 }}>
                 {busy ? 'Saving…' : 'Save to my videos'}
               </button>
-            )}
-            <button type="button" onClick={create} disabled={busy} style={plainLinkStyle}>Build a new one</button>
-          </div>
+            </div>
+          )}
         </div>
       )}
 
-      {job?.status === 'failed' && (
-        <div>
-          <p style={{ ...noteStyle, color: '#dc2626' }}>The walkthrough couldn't be built. Please try again.</p>
-          <button type="button" onClick={create} disabled={busy} style={brandBtnStyle}>Try again</button>
+      {requested ? (
+        <div className="sb-field-row">
+          <h4 className="sb-h4-grey">Request sent</h4>
+          <p className="sb-field-value-muted">We'll email your video when it's ready.</p>
         </div>
+      ) : (
+        <button type="button" onClick={request} disabled={busy} style={{ ...brandBtnStyle, opacity: busy ? 0.6 : 1 }}>
+          {busy ? 'Sending…' : 'Request a video'}
+        </button>
       )}
 
       {msg && <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: '8px 0 0' }}>{msg}</p>}

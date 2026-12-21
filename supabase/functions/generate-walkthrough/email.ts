@@ -61,3 +61,48 @@ That's what your own PropBook.pro website can do. Your own booking site, your ow
   if (!r.ok) console.error("[generate-walkthrough] resend", r.status, (await r.text()).slice(0, 300));
   return r.ok;
 }
+
+// ---------------------------------------------------------------------------
+// "Someone asked for a walkthrough video" -> email to the PropBook team, who
+// make the video by hand. Reply-To is the property owner, so replying to this
+// email sends the finished video straight back to them.
+const REQUEST_TO = Deno.env.get("WALKTHROUGH_REQUEST_TO") ?? "davidmollison1+admin@gmail.com";
+
+export async function sendWalkthroughRequestEmail(a: {
+  ownerEmail: string; ownerName?: string | null; propertyName: string;
+  slug: string; siteUrl: string; photoCount: number;
+}) {
+  const key = Deno.env.get("RESEND_API_KEY");
+  if (!key) return false;
+  const who = a.ownerName ? `${a.ownerName} <${a.ownerEmail}>` : a.ownerEmail;
+  const text = [
+    `Walkthrough video requested for: ${a.propertyName}`, "",
+    `Property (profile): ${a.slug}`,
+    `Site: ${a.siteUrl}`,
+    `Owner: ${who}`,
+    `Photos on the listing: ${a.photoCount}`, "",
+    `Reply to this email to send the finished video back to ${a.ownerEmail || "the owner"}.`,
+  ].join("\n");
+  const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.6;color:#111">
+<p><strong>Walkthrough video requested</strong></p>
+<table cellpadding="4" style="font-size:15px">
+<tr><td style="color:#6b7280">Property</td><td><strong>${esc(a.propertyName)}</strong> (${esc(a.slug)})</td></tr>
+<tr><td style="color:#6b7280">Site</td><td><a href="${esc(a.siteUrl)}">${esc(a.siteUrl)}</a></td></tr>
+<tr><td style="color:#6b7280">Owner</td><td>${esc(who)}</td></tr>
+<tr><td style="color:#6b7280">Photos</td><td>${a.photoCount}</td></tr>
+</table>
+<p>Reply to this email to send the finished video back to ${esc(a.ownerEmail || "the owner")}.</p></div>`;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: FROM,
+      to: [REQUEST_TO],
+      ...(a.ownerEmail ? { reply_to: a.ownerEmail } : {}),
+      subject: `Walkthrough video request: ${a.propertyName} (${a.slug})`,
+      text, html,
+    }),
+  });
+  if (!r.ok) console.error("[walkthrough request email]", r.status, await r.text());
+  return r.ok;
+}

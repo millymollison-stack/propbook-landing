@@ -30,6 +30,18 @@ export async function getLatestJob(propertyId: string): Promise<WalkthroughJob |
   return (data as WalkthroughJob | null) ?? null;
 }
 
+export async function getLatestRequest(propertyId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from('walkthrough_requests')
+    .select('created_at')
+    .eq('property_id', propertyId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data as { created_at: string } | null)?.created_at ?? null;
+}
+
+export const requestWalkthrough = (propertyId: string) => call({ action: 'request', propertyId });
 export const startWalkthrough = (propertyId: string) => call({ action: 'start', kind: 'manual', propertyId });
 export const pollWalkthrough = (jobId: string) => call({ action: 'status', jobId });
 export const saveWalkthrough = (jobId: string) => call({ action: 'save', jobId });
