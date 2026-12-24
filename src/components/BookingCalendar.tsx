@@ -371,16 +371,8 @@ export function BookingCalendar({
 
       console.log('[BookingCalendar] State updated, payment form should show');
 
-      // Send booking request email (non-blocking)
-      EmailNotificationService.sendBookingRequestEmail({
-        booking: bookingData,
-        user: user!,
-        property
-      }).then(() => {
-        console.log('Admin booking request email sent successfully');
-      }).catch((emailError) => {
-        console.error('Failed to send booking email:', emailError);
-      });
+      // Host "New Booking Request" email is sent from handlePaymentSuccess,
+      // only after the guest's card hold succeeds (not at row creation).
     } catch (err: any) {
       console.error('[BookingCalendar] Booking submission error:', err);
       console.error('[BookingCalendar] Error details:', err.message, err.code);
@@ -428,6 +420,13 @@ export function BookingCalendar({
       // Tell the guest that, not that they're confirmed. The real
       // "confirmed" email (and the ID-on-file follow-up) now fire from the
       // host-approval path once the hold is actually captured.
+      // Host is only notified once the card hold has succeeded (not when the booking row is created).
+      EmailNotificationService.sendBookingRequestEmail(confirmedBookingEmailData).then(() => {
+        console.log('Host booking request email sent successfully');
+      }).catch((emailError) => {
+        console.error('Failed to send host booking email:', emailError);
+      });
+
       EmailNotificationService.sendBookingPaymentHeldEmail(confirmedBookingEmailData).then(() => {
         console.log('Payment-held email sent successfully');
       }).catch((emailError) => {
