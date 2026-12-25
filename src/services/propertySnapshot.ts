@@ -66,6 +66,7 @@
  */
 
 import { supabase } from '../lib/supabase';
+import { esc, jsonLd, metaDescription, pageTitle, publicUrl, shareImage, staticContent } from './seoContent';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -80,6 +81,8 @@ export interface PropertyImageSnapshot {
 }
 
 export interface PropertyDataSnapshot {
+  /** Set at publish time: this property's own reviews, for the static page. */
+  publicReviews?: { text: string; name: string; rating: number | null }[];
   id: string;
   slug: string;
   title: string;
@@ -115,6 +118,8 @@ export interface PropertyDataSnapshot {
   host_name: string | null;
   email: string | null;
   owner_id: string | null;
+  custom_domain: string | null;
+  custom_domain_status: string | null;
   // SEO fields (sidebar's SEO section)
   custom_page_title: string | null;
   meta_description: string | null;
@@ -207,6 +212,8 @@ export async function fetchPropertyDataSnapshot(propertyId: string): Promise<Pro
     host_name: prop.host_name ?? null,
     email: prop.email ?? null,
     owner_id: prop.owner_id ?? null,
+    custom_domain: prop.custom_domain ?? null,
+    custom_domain_status: prop.custom_domain_status ?? null,
     custom_page_title: prop.custom_page_title ?? null,
     meta_description: prop.meta_description ?? null,
     og_image_url: prop.og_image_url ?? null,
@@ -226,31 +233,33 @@ export async function fetchPropertyDataSnapshot(propertyId: string): Promise<Pro
  * -- this only owns the data that goes INTO it.
  */
 export function injectPropertyDataIntoHtml(html: string, snapshot: PropertyDataSnapshot, siteUrl: string): string {
-  const pageTitle = snapshot.custom_page_title || snapshot.name || snapshot.title || snapshot.slug;
-  const metaDesc = snapshot.meta_description || (snapshot.description || '').slice(0, 160);
-  const ogTitle = snapshot.custom_page_title || snapshot.property_headline || snapshot.name || snapshot.title || '';
-  const ogDesc = snapshot.meta_description || (snapshot.description || '').slice(0, 200);
-  const ogImage = snapshot.og_image_url || snapshot.hero_image || '';
+  const title = pageTitle(snapshot);
+  const description = metaDescription(snapshot);
   const noindexTag = snapshot.robots_noindex
     ? '<meta name="robots" content="noindex, nofollow" />'
     : '';
   const googleVerifyTag = snapshot.google_verification
-    ? `<meta name="google-site-verification" content="${snapshot.google_verification}" />`
+    ? `<meta name="google-site-verification" content="${esc(snapshot.google_verification)}" />`
     : '';
 
   let out = html;
-  out = out.replace(/\{\{PAGE_TITLE\}\}/g, pageTitle);
-  out = out.replace(/\{\{META_DESCRIPTION\}\}/g, metaDesc);
-  out = out.replace(/\{\{OG_TITLE\}\}/g, ogTitle);
-  out = out.replace(/\{\{OG_DESCRIPTION\}\}/g, ogDesc);
-  out = out.replace(/\{\{OG_IMAGE\}\}/g, ogImage);
-  out = out.replace(/\{\{CANONICAL_URL\}\}/g, siteUrl);
+  // Function replacements: "$" in a description must not be read as a pattern.
+  const values: Record<string, string> = {
+    PAGE_TITLE: title,
+    META_DESCRIPTION: description,
+    OG_TITLE: title,
+    OG_DESCRIPTION: description,
+    OG_IMAGE: shareImage(snapshot),
+    CANONICAL_URL: publicUrl(snapshot, siteUrl),
+  };
+  out = out.replace(/\{\{(PAGE_TITLE|META_DESCRIPTION|OG_TITLE|OG_DESCRIPTION|OG_IMAGE|CANONICAL_URL)\}\}/g, (_m, k) => esc(values[k]));
   out = out.replace(/\{\{NOINDEX\}\}/g, noindexTag);
   out = out.replace(/\{\{GOOGLE_VERIFY\}\}/g, googleVerifyTag);
 
   const dataScript = `<script>window.__PROPERTY_DATA__ = ${JSON.stringify(snapshot).replace(/</g, '\\u003c')};<\/script>`;
   // Inject before </head> so it executes before the React module loads.
-  out = out.replace('</head>', `${dataScript}</head>`);
+  out = out.replace('</head>', () => `${jsonLd(snapshot, siteUrl)}${dataScript}</head>`);
+  out = out.replace('<div id="root"></div>', () => `<div id="root">${staticContent(snapshot)}</div>`);
   // Remove the template's placeholder body script entirely -- the real data
   // is now in <head>. Without this, the body placeholder would overwrite the
   // <head> data with the literal string '__PROPERTY_DATA__'.

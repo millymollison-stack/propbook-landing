@@ -401,6 +401,8 @@ export function ImageGallery({
             <video
               key={sortedImages[currentIndex]?.id}
               src={sortedImages[currentIndex]?.url || ''}
+              // First photo shows at once while the video downloads.
+              poster={sortedImages.find(i => i.media_type !== 'video')?.url}
               className="h-full w-full object-cover"
               controls
               autoPlay

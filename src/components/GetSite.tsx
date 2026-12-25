@@ -9,7 +9,6 @@ import { markAppearanceEdited, hasAppearanceBeenEdited } from '../lib/appearance
 
 import { useAuth } from '../store/auth';
 import { createSlug } from '../services/slugService';
-import { generateTemplateHtml } from '../services/templateHelpers';
 // ── Scraped text helpers ─────────────────────────────────────────────────────────────
 
 // First sentence: up to first period+space, or 100 chars, whichever is first
@@ -1031,106 +1030,25 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
        console.warn(`[${publishAttemptId}] [handleSaveSiteInPopup] ⚠️ Migration error:`, migErr);
      }
 
-     // ── Deploy React app to Hostinger via upload.php ──
-     // Wrap in try-catch so the function ALWAYS returns result even if deploy fails
-     let deployUrl = constructedSiteUrl;
-     // Skipped for a fresh draft (migrationMode=false) -- the site should not go live
-     // until the user actually publishes (and pays) from the sidebar Publish button,
-     // which deploys via the newer duplicateSiteAfterPayment() path instead.
-     if (migrationMode) {
-     try {
-       console.log('[handleSaveSiteInPopup] 🚀 Deploying React app to /props/', result.slug, '...');
+     // ── Publish the site ──
+    // Skipped for a fresh draft (migrationMode=false) -- the site should not go live
+    // until the user actually publishes (and pays) from the sidebar Publish button.
+    // Both routes go through duplicateSiteAfterPayment(), so every new site gets the
+    // same crawlable page, SEO files and WiFi page. Wrapped in try/catch so this
+    // function still returns a result if the deploy fails.
+    let deployUrl = constructedSiteUrl;
+    if (migrationMode) {
+      try {
+        const { duplicateSiteAfterPayment } = await import('../services/siteDuplicationService');
+        const deployed = await duplicateSiteAfterPayment(result.slug, result.propertyId);
+        deployUrl = deployed.deployUrl;
+        console.log('[handleSaveSiteInPopup] ✅ Deploy result:', deployUrl);
+      } catch (deployErr) {
+        console.warn('[handleSaveSiteInPopup] ⚠️ Deploy failed (non-fatal, site records created):', deployErr);
+      }
+    }
 
-     // Fetch fresh property data from DB — the migration just ran and updated it with
-     // the user's edited text. Use THIS as the source of truth for HTML generation,
-     // NOT the original `data` object which was built before migration happened.
-     const { data: freshProp } = await supabase
-       .from('properties')
-       .select('title, property_title, property_headline, property_intro, description, address, hero_image, images, bedrooms, beds, bathrooms, max_guests, price_per_night, rating, reviews')
-       .eq('id', result.propertyId)
-       .single();
-     console.log('[handleSaveSiteInPopup] Fresh DB property:', freshProp?.title, '| prop_intro:', (freshProp?.property_intro || '').slice(0, 60));
-
-     // Fetch the GitHub template
-     const GITHUB_RAW = 'https://raw.githubusercontent.com/millymollison-stack/surfhousebaja/main/src/public/template';
-     let templateHtml: string;
-     try {
-       const tRes = await fetch(`${GITHUB_RAW}/template.html`);
-       if (!tRes.ok) throw new Error(`Template not found (${tRes.status})`);
-       templateHtml = await tRes.text();
-       console.log('[handleSaveSiteInPopup] ✅ Template loaded:', templateHtml.length, 'chars');
-     } catch (e: any) {
-       throw new Error(`Failed to fetch template from GitHub: ${e.message}`);
-     }
-
-     // Build data object from FRESH DB values — this is what the user actually typed/edited
-     const freshData = {
-       ...data,
-       propertyId: result.propertyId,
-       slug: result.slug,
-       websiteName: freshProp?.title || data.websiteName,
-       websiteDesc: freshProp?.property_intro || freshProp?.description || data.websiteDesc,
-       // David 2026-09-22: was reading property_title for the headline template
-       // token too -- property_headline is the field that's actually kept up to
-       // date now (see ImageGallery.tsx/App.tsx), property_title can lag behind.
-       propertyHeadline: freshProp?.property_headline || freshProp?.property_title || data.propertyHeadline,
-       propertyTitle: freshProp?.property_title || data.propertyTitle,
-       scrapedData: data.scrapedData,
-     };
-
-     // Generate property-specific HTML
-     const indexHtml = generateTemplateHtml(templateHtml, freshData, supabaseUrl, supabaseAnonKey);
-
-     // Fetch React bundle from CDN
-     // NOTE: If this fails due to CORS (localhost → propbook.pro), the popup flow still
-     // completes — the site deploys without the embedded React app and uses the previously
-     // deployed app.js from the CDN instead.
-     const CDN_BASE = 'https://www.propbook.pro/scripts/react-assets/assets';
-     const REACT_BUNDLE = 'app.js';
-     const CACHE_BUST = '';
-     let reactJs = '';
-     try {
-       const r = await fetch(`${CDN_BASE}/${REACT_BUNDLE}${CACHE_BUST}`);
-       if (!r.ok) throw new Error(`React bundle not found (${r.status})`);
-       reactJs = await r.text();
-       console.log('[handleSaveSiteInPopup] ✅ React bundle loaded:', (reactJs.length / 1024).toFixed(0) + 'KB');
-     } catch (e: any) {
-       // Non-fatal: fall back to previously deployed app.js on the CDN (if one exists)
-       console.warn('[handleSaveSiteInPopup] ⚠️ React bundle fetch failed (CORS/network) — using CDN fallback:', e.message);
-     }
-
-     // UTF-8 safe base64 — btoa() only handles Latin1
-     const encodeBase64 = (str: string) => btoa(unescape(encodeURIComponent(str)));
-
-     // Route through deploy-site edge function (server-side, no CORS)
-     // The edge function calls upload.php internally, bypassing browser CORS restrictions
-     const { data: { session } } = await supabase.auth.getSession();
-     const token = session?.access_token;
-     if (!token) throw new Error('Not authenticated');
-     console.log('[handleSaveSiteInPopup] 🚀 Calling deploy-site edge function...');
-     const deployRes = await fetch(`${supabaseUrl}/functions/v1/deploy-site`, {
-       method: 'POST',
-       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-       body: JSON.stringify({
-         propertyId: result.propertyId,
-         slug: result.slug,
-         prebuiltHtml: encodeBase64(indexHtml),
-       }),
-     });
-     if (!deployRes.ok) {
-       const text = await deployRes.text().catch(() => deployRes.statusText);
-       throw new Error(`deploy-site HTTP ${deployRes.status}: ${text}`);
-     }
-     const deployData = await deployRes.json();
-     if (!deployData.success) throw new Error(`Deploy failed: ${deployData.error || 'unknown'}`);
-     const deployUrl = deployData.siteUrl || `https://www.propbook.pro/props/${result.slug}`;
-       console.log('[handleSaveSiteInPopup] ✅ Deploy result:', deployUrl);
-     } catch (deployErr) {
-       console.warn('[handleSaveSiteInPopup] ⚠️ Deploy failed (non-fatal, site records created):', deployErr);
-     }
-     }
-
-     // Show success state — suppressed in migration mode; the ?paid handler
+    // Show success state — suppressed in migration mode; the ?paid handler
      // redirects to the deployed site URL instead of showing any banner.
      console.log('[DIAG handleSaveSiteInPopup] reached success tail, migrationMode=', migrationMode, 'about to setShowWelcomeModal(true)?', !migrationMode);
      setCongratsUrl(constructedSiteUrl);

@@ -19,6 +19,7 @@
 import { supabase } from '../lib/supabase';
 import { createSlug } from './slugService';
 import { fetchPropertyDataSnapshot, injectPropertyDataIntoHtml } from './propertySnapshot';
+import { stripSeededText, robotsTxt, sitemapXml, llmsTxt, faqAiTxt } from './seoContent';
 
 // ─────────────────────────────────────────────
 // PUBLISH ATTEMPT CORRELATION ID
@@ -63,7 +64,9 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
   <head>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Oswald:wght@400;500;600;700&family=Sintony:wght@400;700&family=Raleway:wght@400;500;600;700&family=Nixie+One&family=Oleo+Script:wght@400;700&family=Unbounded:wght@400;500;600;700;800;900&family=Urbanist:wght@400;500;600;700&family=Barrio&family=Advent+Pro:wght@400;500;600;700&family=DM+Serif+Display&family=Fraunces:wght@400;700&family=Archivo+Black&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Oswald:wght@400;500;600;700&family=Sintony:wght@400;700&family=Raleway:wght@400;500;600;700&family=Nixie+One&family=Oleo+Script:wght@400;700&family=Unbounded:wght@400;500;600;700;800;900&family=Urbanist:wght@400;500;600;700&family=Barrio&family=Advent+Pro:wght@400;500;600;700&family=DM+Serif+Display&family=Fraunces:wght@400;700&family=Archivo+Black&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Oswald:wght@400;500;600;700&family=Sintony:wght@400;700&family=Raleway:wght@400;500;600;700&family=Nixie+One&family=Oleo+Script:wght@400;700&family=Unbounded:wght@400;500;600;700;800;900&family=Urbanist:wght@400;500;600;700&family=Barrio&family=Advent+Pro:wght@400;500;600;700&family=DM+Serif+Display&family=Fraunces:wght@400;700&family=Archivo+Black&display=swap" rel="stylesheet"></noscript>
+    <link rel="preconnect" href="https://jtzagpbdrqfifdisxipr.supabase.co" crossorigin>
     <script>
 (function() {
   var saved = localStorage.getItem("site-brand-color");
@@ -113,7 +116,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
     <meta name="twitter:image" content="{{OG_IMAGE}}" />
     <link rel="canonical" href="{{CANONICAL_URL}}" />
 {{NOINDEX}}{{GOOGLE_VERIFY}}
-    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1797828167275" />
+    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1798156792321" />
     <script>
     // Expose sidebar openers on window so static HTML buttons can call them
     window.__openGuestSidebar = function() {
@@ -132,7 +135,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1797828167275"></script>
+    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1798156792321"></script>
   </body>
 </html>`;
 
@@ -140,152 +143,12 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
 // SEO FILE GENERATORS
 // ─────────────────────────────────────────────
 
-export interface PropertySeoData {
-  title: string;
-  description: string;
-  address: string;
-  location: string;
-  bedrooms: number | null;
-  beds: number | null;
-  bathrooms: number | null;
-  max_guests: number | null;
-  price_per_night: number | null;
-  images: string[];
-  slug: string;
-  site_url: string;
-}
-
 export interface SeoFileToggles {
   generate_robots_txt: boolean;
   generate_sitemap_xml: boolean;
   generate_llms_txt: boolean;
   generate_faq_ai_txt: boolean;
 }
-
-/** Generate robots.txt for a property site */
-export function generateRobotsTxt(slug: string, siteUrl: string): string {
-  return `User-agent: *
-Allow: /
-Disallow: /api/
-
-# AI / LLM crawlers
-User-agent: ChatGPT-User
-Allow: /
-User-agent: OAI-SearchBot
-Allow: /
-User-agent: Google-Extended
-Allow: /
-User-agent: PerplexityBot
-Allow: /
-
-Sitemap: ${siteUrl}/sitemap.xml
-`;
-}
-
-/** Generate sitemap.xml for a property site */
-export function generateSitemapXml(prop: PropertySeoData): string {
-  const now = new Date().toISOString().split('T')[0];
-  const loc = prop.site_url || `https://www.propbook.pro/props/${prop.slug}`;
-  const price = prop.price_per_night ? ` from $${prop.price_per_night}/night` : '';
-  const descSnippet = prop.description ? prop.description.slice(0, 120).replace(/<[^>]+>/g, '') : '';
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${loc}/</loc>
-    <lastmod>${now}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-</urlset>
-`;
-}
-
-/** Generate llms.txt — plain-text description for LLMs */
-export function generateLlmsTxt(prop: PropertySeoData): string {
-  const title = prop.title || 'Vacation Rental Property';
-  const location = prop.address || prop.location || 'Location TBD';
-  const desc = prop.description || '';
-  const bedrooms = prop.bedrooms ?? '?';
-  const beds = prop.beds ?? '?';
-  const baths = prop.bathrooms ?? '?';
-  const maxGuests = prop.max_guests ?? '?';
-  const price = prop.price_per_night ? `$${prop.price_per_night}` : 'TBD';
-  const images = prop.images && prop.images.length > 0 ? prop.images.slice(0, 3) : [];
-
-  const lines = [
-    `# ${title}`,
-    ``,
-    `## About This Property`,
-    desc || 'A vacation rental property listed on PropBook.',
-    ``,
-    `## Location`,
-    location,
-    ``,
-    `## Property Details`,
-    `- Bedrooms: ${bedrooms}`,
-    `- Beds: ${beds}`,
-    `- Bathrooms: ${baths}`,
-    `- Maximum Guests: ${maxGuests}`,
-    ``,
-    `## Pricing`,
-    `From ${price} per night`,
-    ``,
-    `## How to Book`,
-    `Visit the property website to check availability and make a booking directly.`,
-    ``,
-    `## Contact`,
-    `Book through the property listing page or contact the host via the website.`,
-  ];
-
-  if (images.length > 0) {
-    lines.push(``);
-    lines.push(`## Images`);
-    images.forEach((img, i) => {
-      lines.push(`[Property Image ${i + 1}] ${img}`);
-    });
-  }
-
-  return lines.join('\n');
-}
-
-/** Generate faq-ai.txt — FAQ Q&A pairs for AI crawlers */
-export function generateFaqAiTxt(prop: PropertySeoData): string {
-  const title = prop.title || 'this property';
-  const bedrooms = prop.bedrooms ?? '?';
-  const beds = prop.beds ?? '?';
-  const baths = prop.bathrooms ?? '?';
-  const maxGuests = prop.max_guests ?? '?';
-  const location = prop.address || prop.location || 'the property location';
-  const price = prop.price_per_night ? `$${prop.price_per_night}` : 'TBD';
-
-  return `FAQ — ${title}
-
-Q: What type of property is this?
-A: This is a vacation rental property located in ${location}. It is listed on PropBook, a direct booking platform for vacation rentals.
-
-Q: How many bedrooms and guests does ${title} accommodate?
-A: The property has ${bedrooms} bedroom(s), ${beds} bed(s), ${baths} bathroom(ies), and can accommodate up to ${maxGuests} guest(s).
-
-Q: What is the price per night?
-A: Nightly rates start from ${price}. Final pricing depends on the season and length of stay.
-
-Q: What amenities are available?
-A: The property includes amenities such as a kitchen, WiFi, air conditioning, and more. Check the property listing for the full amenities list.
-
-Q: What are the check-in and check-out times?
-A: Standard check-in is at 3:00 PM and check-out is at 11:00 AM. These times may vary — contact the host for specific arrangements.
-
-Q: Is there a cancellation policy?
-A: Yes. The cancellation policy is set by the host and is displayed on the property booking page. Please review it before confirming your reservation.
-
-Q: How do I book ${title}?
-A: You can book directly through the property website. Select your dates, review the house rules and cancellation policy, and complete the booking with secure payment.
-
-Q: Are pets allowed?
-A: Pet policies vary by property. Please check the property listing or contact the host directly to confirm whether pets are permitted.
-`;
-}
-
 
 /** Generate the generic guest WiFi sign-up page (props/<slug>/wifi/index.html).
  *  One file serves every property -- it reads its own slug from
@@ -810,12 +673,14 @@ export async function duplicateSiteAfterPayment(
   // header documents the property_headline and property_images/background-flag
   // bugs that motivated pulling this logic out of here).
   const snapshot = await fetchPropertyDataSnapshot(propertyId);
+  // What crawlers see: the same data minus text seeded from the template property.
+  const publishData = await stripSeededText(snapshot);
 
   // Step 2: Bake the snapshot into the SPA template -- fills in the SEO meta
   // tag tokens and injects window.__PROPERTY_DATA__ before </head> so
   // CustomerSite.tsx's fast path has instant, fully-fresh data with no
   // Supabase round-trip needed.
-  let spaHtml = injectPropertyDataIntoHtml(SPA_TEMPLATE, snapshot, siteUrl);
+  let spaHtml = injectPropertyDataIntoHtml(SPA_TEMPLATE, publishData, siteUrl);
 
   // ── Build SEO files ─────────────────────────────────────────────────────
   // Built from the SAME snapshot as the baked page data above -- one fetch,
@@ -832,24 +697,10 @@ export async function duplicateSiteAfterPayment(
     ...seoFileToggles,
   };
   const seoFiles: Record<string, string> = {};
-  const seoData: PropertySeoData = {
-    title: snapshot.title || snapshot.name || slug,
-    description: snapshot.description || '',
-    address: snapshot.address || '',
-    location: snapshot.location || snapshot.address || '',
-    bedrooms: snapshot.bedrooms,
-    beds: snapshot.beds,
-    bathrooms: snapshot.bathrooms,
-    max_guests: snapshot.max_guests,
-    price_per_night: snapshot.price_per_night,
-    images: snapshot.images,
-    slug,
-    site_url: siteUrl,
-  };
-  if (toggles.generate_robots_txt) { try { seoFiles['robots.txt'] = generateRobotsTxt(slug, siteUrl); } catch {} }
-  if (toggles.generate_sitemap_xml) { try { seoFiles['sitemap.xml'] = generateSitemapXml(seoData); } catch {} }
-  if (toggles.generate_llms_txt) { try { seoFiles['llms.txt'] = generateLlmsTxt(seoData); } catch {} }
-  if (toggles.generate_faq_ai_txt) { try { seoFiles['faq-ai.txt'] = generateFaqAiTxt(seoData); } catch {} }
+  if (toggles.generate_robots_txt) { try { seoFiles['robots.txt'] = robotsTxt(publishData, siteUrl); } catch {} }
+  if (toggles.generate_sitemap_xml) { try { seoFiles['sitemap.xml'] = sitemapXml(publishData, siteUrl); } catch {} }
+  if (toggles.generate_llms_txt) { try { seoFiles['llms.txt'] = llmsTxt(publishData, siteUrl); } catch {} }
+  if (toggles.generate_faq_ai_txt) { try { seoFiles['faq-ai.txt'] = faqAiTxt(publishData, siteUrl); } catch {} }
 
   // Unconditional (not behind a toggle) -- same reasoning as .htaccess below:
   // every property needs a working WiFi page, it's not an SEO option.

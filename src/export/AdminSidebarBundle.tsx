@@ -710,10 +710,12 @@ function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effect
   const callDomainFn = async (action: 'connect' | 'status' | 'disconnect', extra: Record<string, unknown> = {}) => {
     if (!propertyId) throw new Error('No property loaded yet');
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    // The function only lets the property's owner act, so send their session token.
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error('Please sign in again');
     const res = await fetch(`${supabaseUrl}/functions/v1/manage-custom-domain`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${anonKey}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify({ action, property_id: propertyId, ...extra }),
     });
     const data = await res.json();
