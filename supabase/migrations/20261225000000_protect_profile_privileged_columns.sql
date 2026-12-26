@@ -1,0 +1,6 @@
+-- See live migration protect_profile_privileged_columns (applied 2026-12-25).
+-- ROLLBACK:
+--   drop trigger if exists protect_profile_privileged_columns on public.profiles;
+--   drop function if exists public.protect_profile_privileged_columns();
+--   drop function if exists public.is_super_admin();
+--   drop table if exists public.platform_admins;

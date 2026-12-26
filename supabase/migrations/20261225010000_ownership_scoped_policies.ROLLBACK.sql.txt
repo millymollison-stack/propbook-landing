@@ -1,0 +1,40 @@
+-- ROLLBACK for 20261225010000_ownership_scoped_policies.sql: restores the old "any admin" policies.
+-- (Not in migrations/ so it never auto-runs. Run manually in the SQL editor if needed.)
+do $$ declare p record; begin
+  for p in select policyname, tablename, schemaname from pg_policies where
+    (schemaname='public' and tablename in ('properties','property_images','blocked_dates','reviews','bookings','property_wifi','guest_leads','profiles') and policyname ~ '(insert|update|delete|select)_policy|owners|^profiles_')
+    or (schemaname='storage' and tablename='objects' and policyname ~ '^storage_(images|videos)_(insert|update|delete)$')
+  loop
+    if p.tablename='reviews' and p.policyname='reviews_insert_policy' then continue; end if;
+    if p.tablename in ('properties','property_images','blocked_dates') and p.policyname ~ 'select_policy' then continue; end if;
+    execute format('drop policy %I on %I.%I', p.policyname, p.schemaname, p.tablename);
+  end loop;
+end $$;
+
+create policy properties_insert_policy on public.properties for insert to authenticated with check (is_admin());
+create policy properties_update_policy on public.properties for update to authenticated using (is_admin()) with check (is_admin());
+create policy properties_delete_policy on public.properties for delete to authenticated using (is_admin());
+create policy property_images_insert_policy on public.property_images for insert to authenticated with check (is_admin());
+create policy property_images_update_policy on public.property_images for update to authenticated using (is_admin()) with check (is_admin());
+create policy property_images_delete_policy on public.property_images for delete to authenticated using (is_admin());
+create policy blocked_dates_insert_policy on public.blocked_dates for insert to authenticated with check (exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role));
+create policy blocked_dates_update_policy on public.blocked_dates for update to authenticated using (exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role)) with check (exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role));
+create policy blocked_dates_delete_policy on public.blocked_dates for delete to authenticated using (exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role));
+create policy reviews_select_policy on public.reviews for select to public using (is_verified = true or exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role));
+create policy reviews_update_policy on public.reviews for update to authenticated using (exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role)) with check (exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role));
+create policy reviews_delete_policy on public.reviews for delete to authenticated using (exists (select 1 from profiles where profiles.id=(select auth.uid()) and profiles.role='admin'::user_role));
+create policy bookings_select_policy on public.bookings for select to public using ((auth.uid() is not null and user_id=auth.uid()) or is_admin());
+create policy bookings_insert_policy on public.bookings for insert to authenticated with check (user_id=auth.uid() or is_admin());
+create policy bookings_update_policy on public.bookings for update to authenticated using ((user_id=auth.uid() and status='pending'::booking_status) or is_admin()) with check ((user_id=auth.uid() and status='pending'::booking_status) or is_admin());
+create policy bookings_delete_policy on public.bookings for delete to authenticated using (is_admin());
+create policy "owners manage wifi" on public.property_wifi for all to authenticated using ((exists (select 1 from properties p where p.id=property_wifi.property_id and p.owner_id=(select auth.uid()))) or is_admin()) with check ((exists (select 1 from properties p where p.id=property_wifi.property_id and p.owner_id=(select auth.uid()))) or is_admin());
+create policy "owners read leads" on public.guest_leads for select to authenticated using ((exists (select 1 from properties p where p.id=guest_leads.property_id and p.owner_id=(select auth.uid()))) or is_admin());
+create policy "owners delete leads" on public.guest_leads for delete to authenticated using ((exists (select 1 from properties p where p.id=guest_leads.property_id and p.owner_id=(select auth.uid()))) or is_admin());
+create policy profiles_select_policy on public.profiles for select to public using (id=auth.uid() or is_admin() or exists (select 1 from bookings b join properties p on p.id=b.property_id where b.user_id=profiles.id and p.owner_id=auth.uid()));
+create policy profiles_update_policy on public.profiles for update to authenticated using (id=(select auth.uid()) or is_admin()) with check (id=(select auth.uid()) or is_admin());
+create policy storage_images_insert on storage.objects for insert to authenticated with check (bucket_id='property-images' and is_admin());
+create policy storage_images_update on storage.objects for update to authenticated using (bucket_id='property-images' and is_admin()) with check (bucket_id='property-images' and is_admin());
+create policy storage_images_delete on storage.objects for delete to authenticated using (bucket_id='property-images' and is_admin());
+create policy storage_videos_insert on storage.objects for insert to public with check (bucket_id='property-videos' and is_admin());
+create policy storage_videos_update on storage.objects for update to public using (bucket_id='property-videos' and is_admin()) with check (bucket_id='property-videos' and is_admin());
+create policy storage_videos_delete on storage.objects for delete to public using (bucket_id='property-videos' and is_admin());
