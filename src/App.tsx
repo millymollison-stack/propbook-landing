@@ -132,12 +132,21 @@ function AppContent() {
     if (!user) { setUserPropertySlug(null); return; }
     supabase
       .from('properties')
-      .select('slug')
+      .select('slug, name, title')
       .eq('owner_id', user.id)
       .limit(1)
       .maybeSingle()
       .then(({ data }) => {
         setUserPropertySlug(data?.slug ?? null);
+        // David/Claude 2026-12-26: after a refresh on /app the nav showed the
+        // hardcoded default "@surfhousebaja" until the sidebar was opened (the
+        // sidebar is the only thing that pushed the real name up, and it only
+        // loads when open). Set it here on load -- only if still the default,
+        // so a name already set by onboarding/sessionStorage isn't overwritten.
+        const loadedName = (data as any)?.name || (data as any)?.title;
+        if (loadedName && !(window as any).__PROPERTY_DATA__) {
+          setSiteName(prev => (prev === '@surfhousebaja' ? loadedName : prev));
+        }
         // David: "created a draft, never saw an admin sidebar" -- on /app,
         // nothing was ever wiring up currentPropertyOwnerId at all (only
         // CustomerSite's per-property page did that, via onPropertyLoaded
