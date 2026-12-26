@@ -564,6 +564,24 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
       // hero_image is the URL string for the main image; there are no is_main/is_featured columns.
       // When user sets main, update hero_image in properties.
       // When user sets featured, update the in-memory images state only (no DB column for featured).
+      // David/Claude 2026-12-26: onboarding (GetSite import) images carry ids like
+      // `scraped-<ts>-<n>` and exist only in React state until the site is created --
+      // there is no property_images row to update. They used to fall through to the
+      // edge-function branch below, which rejects them ("Failed to update image"), so
+      // main/featured/background icons did nothing during onboarding. Handle them
+      // locally, mirroring the exclusivity of is_main.
+      if (imageId.startsWith('scraped-')) {
+        const next = scrapedImages.map(img => {
+          if (img.id === imageId) return { ...img, ...updates };
+          if (updates.is_main) return { ...img, is_main: false };
+          return img;
+        });
+        setScrapedImages(next);
+        if ('is_background' in updates) {
+          setBackgroundImages(next.filter(img => (img as any).is_background).slice(0, 2));
+        }
+        return;
+      }
       if (imageId.startsWith('img-')) {
         const idx = parseInt(imageId.replace('img-', ''), 10);
         const currentImages: string[] = property?.images || [];
