@@ -138,6 +138,12 @@ function AppContent() {
       .maybeSingle()
       .then(({ data }) => {
         setUserPropertySlug(data?.slug ?? null);
+        // Existing owners don't need the landing-page scrape any more (see mount effect above).
+        if (data?.slug) {
+          sessionStorage.removeItem('popup_scraped_data');
+          sessionStorage.removeItem('popup_website_desc');
+          sessionStorage.removeItem('pb_pending_scraped');
+        }
         // David/Claude 2026-12-26: after a refresh on /app the nav showed the
         // hardcoded default "@surfhousebaja" until the sidebar was opened (the
         // sidebar is the only thing that pushed the real name up, and it only
@@ -223,8 +229,16 @@ function AppContent() {
     // round-trip so migration has the user's scraped text and description.
     const returningFromStripe = !!(sessionStorage.getItem('stripe_paid_returning') || sessionStorage.getItem('stripe_session_id'));
     if (!returningFromStripe) {
-      sessionStorage.removeItem('popup_website_desc');
-      sessionStorage.removeItem('popup_scraped_data');
+      // David/Claude 2026-12-26: this used to wipe popup_scraped_data on EVERY /app load, which
+      // also wiped the listing data the landing-page preview had just saved right before sending
+      // a new visitor here -- so the preview never carried through to onboarding. It is now only
+      // cleared for people who already own a site (see the owner-lookup effect below).
+      // If the landing preview stored its scrape under pb_pending_scraped but signup didn't copy
+      // it across (e.g. they signed up from the top nav), carry it over here.
+      if (!sessionStorage.getItem('popup_scraped_data')) {
+        const pending = sessionStorage.getItem('pb_pending_scraped');
+        if (pending) sessionStorage.setItem('popup_scraped_data', pending);
+      }
     }
   }, [initialize]);
 
