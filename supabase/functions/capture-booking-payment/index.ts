@@ -59,15 +59,16 @@ Deno.serve(async (req: Request) => {
       .eq("id", booking.property_id)
       .maybeSingle();
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
+    // Security 2026-12-25: only THIS property's owner or a platform super admin. The old
+    // check accepted any profiles.role 'admin'/'saas_admin', which every owner has.
+    const { data: superAdmin } = await supabase
+      .from("platform_admins")
+      .select("user_id")
+      .eq("user_id", user.id)
       .maybeSingle();
 
     const isOwner = property?.owner_id === user.id;
-    const isAdminRole = profile?.role === "admin" || profile?.role === "saas_admin";
-    if (!isOwner && !isAdminRole) throw new Error("Forbidden: not this property's host");
+    if (!isOwner && !superAdmin) throw new Error("Forbidden: not this property's host");
 
     if (!booking.stripe_payment_intent_id) {
       // Nothing to capture/cancel yet (e.g. guest hasn't reached payment) — not an

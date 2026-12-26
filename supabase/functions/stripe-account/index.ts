@@ -30,13 +30,14 @@ Deno.serve(async (req: Request) => {
     );
     if (authError || !user) throw new Error("Unauthorized");
 
-    // Verify admin role
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
+    // Security 2026-12-25: this exposes the PLATFORM Stripe balance/charges/subscriptions,
+    // so only platform super admins (not every property owner) may call it.
+    const { data: superAdmin } = await supabase
+      .from("platform_admins")
+      .select("user_id")
+      .eq("user_id", user.id)
       .maybeSingle();
-    if (profile?.role !== "admin") throw new Error("Forbidden");
+    if (!superAdmin) throw new Error("Forbidden");
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
 
