@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
     // Fetch reference copy from the master Surf House Baja property
     const { data: refProp } = await supabase
       .from("properties")
-      .select("property_details, property_intro, activities, local_area, getting_there, brand_color, font_accent")
+      .select("brand_color, font_accent")
       .eq("id", REFERENCE_PROPERTY_ID)
       .single();
     const ref = refProp || {};
@@ -69,11 +69,13 @@ Deno.serve(async (req: Request) => {
         // property_intro: the user's own "Full description (unedited)" text takes priority —
         // only fall back to the shared reference property when the client sent nothing at all
         // (2026-09-11 fix: this used to always overwrite with the reference property's text).
-        property_details: ref.property_details || null,
-        property_intro: propertyIntro || ref.property_intro || null,
-        activities: ref.activities || null,
-        local_area: ref.local_area || null,
-        getting_there: ref.getting_there || null,
+        // David/Claude 2026-12-26: new sites used to be seeded with Surf House Baja's
+        // details/activities/local-area/getting-there text. The editor hid it until a page
+        // refresh loaded the DB row, then another owner's copy appeared in the new site's
+        // sections. New sites now start blank; the owner fills these in.
+        // Keys are omitted (not set to null) so re-saving an existing owner's site never
+        // wipes text they have already written.
+        ...(propertyIntro ? { property_intro: propertyIntro } : {}),
         brand_color: brand_color || ref.brand_color || null,
         font_accent: font_accent || ref.font_accent || null,
         site_url: siteUrl,
