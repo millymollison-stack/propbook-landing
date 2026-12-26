@@ -8,6 +8,8 @@
  * 3. PHP writes files to props/{slug}/
  * 4. Browser marks property as active in Supabase
  */
+import { supabase } from '../lib/supabase';
+
 
 
 const DEPLOY_SECRET = import.meta.env.VITE_DEPLOY_SECRET_DEPRECATED || '';
@@ -100,7 +102,7 @@ export async function deploySiteToHostinger(
     // function (which does the privileged write server-side) instead of a direct PATCH
     // to /rest/v1/properties using the service_role key from the browser.
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const { data: { session: deploySession } } = await supabase.auth.getSession();
 
     await fetch(
       `${supabaseUrl}/functions/v1/update-property`,
@@ -108,7 +110,7 @@ export async function deploySiteToHostinger(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabaseAnonKey}`,
+          'Authorization': `Bearer ${deploySession?.access_token || ''}`,
         },
         body: JSON.stringify({ id: propertyId, is_live: true }),
       }

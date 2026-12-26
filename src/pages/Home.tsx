@@ -595,12 +595,12 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
         // update-property-image edge function (privileged write happens server-side)
         // instead of a direct supabaseAdmin call using the service_role key from the browser.
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-        const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+        const { data: { session: imgSession } } = await supabase.auth.getSession();
         const res = await fetch(`${supabaseUrl}/functions/v1/update-property-image`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabaseAnonKey}`,
+            'Authorization': `Bearer ${imgSession?.access_token || ''}`,
           },
           body: JSON.stringify({ id: imageId, ...updates }),
         });

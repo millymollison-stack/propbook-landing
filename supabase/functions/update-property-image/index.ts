@@ -40,10 +40,37 @@ serve(async (req: Request) => {
       });
     }
 
-    // Remove undefined values
+
+    // Security 2026-12-25: previously NO caller check -- any request carrying the public anon
+    // key could edit any property via the service role. Now: valid user session AND (owner of
+    // the property OR platform super admin).
+    const authHeader = req.headers.get('Authorization') || '';
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const { data: superAdminRow } = await supabaseAdmin
+      .from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle();
+
+    const { data: img } = await supabaseAdmin.from('property_images').select('property_id').eq('id', id).maybeSingle();
+    const { data: ownedProp } = img
+      ? await supabaseAdmin.from('properties').select('owner_id').eq('id', img.property_id).maybeSingle()
+      : { data: null };
+    if (!ownedProp || (ownedProp.owner_id !== user.id && !superAdminRow)) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Only these image fields may change from the browser.
+    const ALLOWED = new Set(['is_main', 'is_featured', 'is_background', 'position']);
     const cleanUpdates: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(updates)) {
-      if (value !== undefined) cleanUpdates[key] = value;
+      if (value !== undefined && ALLOWED.has(key)) cleanUpdates[key] = value;
     }
 
     const { data, error } = await supabaseAdmin

@@ -72,10 +72,38 @@ serve(async (req: Request) => {
       });
     }
 
+
+    // Security 2026-12-25: previously NO caller check -- any request carrying the public anon
+    // key could edit any property via the service role. Now: valid user session AND (owner of
+    // the property OR platform super admin).
+    const authHeader = req.headers.get('Authorization') || '';
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const { data: superAdminRow } = await supabaseAdmin
+      .from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle();
+
+    const { data: ownedProp } = await supabaseAdmin.from('properties').select('owner_id').eq('id', id).maybeSingle();
+    if (!ownedProp || (ownedProp.owner_id !== user.id && !superAdminRow)) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Never let the browser set ownership/billing/domain-plumbing columns.
+    const PROTECTED = new Set(['id', 'owner_id', 'created_at', 'stripe_account_id', 'stripe_account_status',
+      'stripe_customer_id', 'stripe_requirements_notified', 'unverified_booking_notice_sent',
+      'custom_domain', 'custom_domain_error', 'custom_domain_status', 'custom_domain_zone_id']);
+
     // Remove undefined values
     const cleanUpdates: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(updates)) {
-      if (value !== undefined) cleanUpdates[key] = value;
+      if (value !== undefined && !PROTECTED.has(key)) cleanUpdates[key] = value;
     }
 
     const { data, error } = await supabaseAdmin

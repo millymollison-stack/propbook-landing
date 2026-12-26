@@ -41,6 +41,22 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (bookingError || !booking) throw new Error("Booking not found");
+
+    // Security 2026-12-25: only THIS property's owner or a platform super admin may refund.
+    // (Previously any signed-in user could refund any paid booking by id.)
+    const { data: refundProperty } = await supabase
+      .from("properties")
+      .select("owner_id")
+      .eq("id", booking.property_id)
+      .maybeSingle();
+    const { data: refundSuperAdmin } = await supabase
+      .from("platform_admins")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (refundProperty?.owner_id !== user.id && !refundSuperAdmin) {
+      throw new Error("Forbidden: not this property's host");
+    }
     if (booking.payment_status !== "paid") {
       throw new Error("Cannot refund a booking that has not been paid");
     }
