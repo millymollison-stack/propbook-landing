@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { DayPicker, DateRange } from 'react-day-picker';
-import { format, parseISO, addDays } from 'date-fns';
+import { format, parseISO, addDays, differenceInCalendarDays } from 'date-fns';
 import { Calendar, Lock, AlertCircle, Ban, Check, Clock, X } from 'lucide-react';
 import type { Booking, BlockedDate } from '../types';
 import { useAuth } from '../store/auth';
@@ -115,6 +115,21 @@ export function BookingCalendar({
   const effectivePricePerNight = freshPricing?.price_per_night ?? pricePerNight;
   const effectiveWeekendPrice = freshPricing ? freshPricing.weekend_price : property.weekend_price;
   const effectiveCleaningFee = freshPricing ? freshPricing.cleaning_fee : property.cleaning_fee;
+  // David/Claude 2026-12-26: stay rules (minimum nights + a held cleaning day), set in the
+  // sidebar's Management section. Enforced here for guests and again by a DB trigger.
+  const [minStay, setMinStay] = useState(1);
+  const [turnoverBuffer, setTurnoverBuffer] = useState(false);
+  const [stayNote, setStayNote] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    supabase.from('properties').select('min_stay_nights, turnover_buffer').eq('id', propertyId).maybeSingle()
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setMinStay(Math.max(1, Number((data as any).min_stay_nights) || 1));
+        setTurnoverBuffer(!!(data as any).turnover_buffer);
+      }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [propertyId]);
   const authTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { user } = useAuth();
@@ -243,11 +258,47 @@ export function BookingCalendar({
   // signed in as the property admin: there was nothing to click. Guests
   // still can't select/book a blocked range (unchanged), but an admin now
   // needs blocked days to stay clickable so the unblock popup can open.
+  // Cleaning day: with the buffer on, the day after each approved stay's last night can't
+  // start a new stay, and the day before an approved stay can't be a new stay's last night.
+  const bufferDays: Date[] = (!isAdmin && turnoverBuffer)
+    ? approvedBookings.flatMap(r => [addDays(r.to, 1), addDays(r.from, -1)])
+    : [];
+
   const disabledDays = [
     { before: new Date() },
     ...approvedBookings, // Only approved bookings block dates
+    ...bufferDays,
     ...(isAdmin ? [] : blockedRanges)
   ];
+
+  const isDayUnavailable = (d: Date) => {
+    const t = d.getTime();
+    if (t < new Date().setHours(0, 0, 0, 0)) return true;
+    const hit = (r: { from: Date; to: Date }) => t >= r.from.getTime() && t <= r.to.getTime();
+    return approvedBookings.some(hit) || blockedRanges.some(hit) || bufferDays.some(b => b.getTime() === t);
+  };
+
+  // Guests: a range shorter than the minimum stay extends to the minimum, with a short reason.
+  const handleSelect = (range: DateRange | undefined) => {
+    setStayNote(null);
+    if (!isAdmin && range?.from && range?.to && minStay > 1) {
+      const nights = differenceInCalendarDays(range.to, range.from) + 1;
+      if (nights < minStay) {
+        const newTo = addDays(range.from, minStay - 1);
+        for (let d = new Date(range.from); d <= newTo; d = addDays(d, 1)) {
+          if (isDayUnavailable(d)) {
+            setStayNote(`This property has a ${minStay}-night minimum stay, and those dates don't leave ${minStay} free nights. Please pick a later start date.`);
+            setSelected(undefined);
+            return;
+          }
+        }
+        setSelected({ from: range.from, to: newTo });
+        setStayNote(`This property has a ${minStay}-night minimum stay, so your stay was extended to ${minStay} nights (check-out ${format(addDays(newTo, 1), 'MMM d')}).`);
+        return;
+      }
+    }
+    setSelected(range);
+  };
 
   const modifiers = {
     approved: approvedBookings,
@@ -604,7 +655,7 @@ export function BookingCalendar({
             className="booking-calendar w-full"
             disableDefaultStyles
             selected={selected}
-            onSelect={setSelected}
+            onSelect={handleSelect}
             disabled={disabledDays}
             numberOfMonths={numberOfMonths}
             fromDate={new Date()}
@@ -728,6 +779,16 @@ export function BookingCalendar({
             <span className="text-xs text-gray-600 whitespace-nowrap">Selected</span>
           </div>
         </div>
+        {!isAdmin && (minStay > 1 || turnoverBuffer) && (
+          <p className="text-xs text-gray-500 mt-2">
+            {minStay > 1 ? `Minimum stay: ${minStay} nights.` : ''}
+            {minStay > 1 && turnoverBuffer ? ' ' : ''}
+            {turnoverBuffer ? 'The day after each stay is held for cleaning.' : ''}
+          </p>
+        )}
+        {stayNote && !selected?.to && (
+          <p className="text-xs text-amber-600 mt-2">{stayNote}</p>
+        )}
       </div>
 
       {selected?.from && selected?.to && createPortal(
@@ -779,6 +840,9 @@ export function BookingCalendar({
               <div className="booking-modal-col-left">
                 <p className="booking-modal-checkin">Check-in: {format(selected.from, 'PPP')} at 3:00 PM</p>
                 <p className="booking-modal-checkout">Check-out: {format(addDays(selected.to, 1), 'PPP')} at 11:00 AM</p>
+                {stayNote && (
+                  <p className="text-xs text-amber-600 mt-1">{stayNote}</p>
+                )}
                 <div className="booking-modal-guest-row">
                   <label className="booking-modal-label">Guests</label>
                   <select id="guestCount" value={guestCount} onChange={(e) => setGuestCount(parseInt(e.target.value))} className="booking-modal-select">

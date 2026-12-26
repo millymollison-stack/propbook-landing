@@ -503,6 +503,7 @@ function PropertySection({ imageCount, isEditing, fields, onChange }: {
 type ManagementFields = {
   price_per_night: string; weekend_price: string; cleaning_fee: string;
   cleaner_email: string; cleaner_auto_notify: boolean;
+  min_stay_nights: string; turnover_buffer: boolean;
 };
 
 function ManagementSection({ isEditing, fields, onChange, effectivePlan }: {
@@ -534,6 +535,30 @@ function ManagementSection({ isEditing, fields, onChange, effectivePlan }: {
           ? <input type="number" min="0" step="0.01" value={fields.cleaning_fee} onChange={e => onChange(p => ({ ...p, cleaning_fee: e.target.value }))} className="sb-input" placeholder="e.g. 60" />
           : <p className="sb-field-value">{fields.cleaning_fee ? `$${fields.cleaning_fee}` : '—'}</p>}
       </div>
+      {/* David/Claude 2026-12-26: stay rules -- minimum nights + a held cleaning day. */}
+      <div className="sb-field-row">
+        <h4 className="sb-h4-grey">Minimum stay (nights)</h4>
+        {isEditing
+          ? <input type="number" min="1" step="1" value={fields.min_stay_nights} onChange={e => onChange(p => ({ ...p, min_stay_nights: e.target.value }))} className="sb-input" placeholder="1" />
+          : <p className="sb-field-value">{fields.min_stay_nights || '1'}</p>}
+      </div>
+      <div className="sb-toggle-row">
+        <div className="seo-toggle-flex1">
+          <p className="seo-toggle-label-sm">Leave a day after each stay for cleaning</p>
+        </div>
+        <div
+          onClick={() => isEditing && onChange(p => ({ ...p, turnover_buffer: !p.turnover_buffer }))}
+          className={`seo-toggle-track${fields.turnover_buffer ? ' on' : ''}`}
+          style={!isEditing ? { opacity: 0.6, cursor: 'default' } : undefined}
+        >
+          <div className={`seo-toggle-thumb${fields.turnover_buffer ? ' on' : ''}`} />
+        </div>
+      </div>
+      {fields.turnover_buffer && (
+        <p style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: -4, marginBottom: 12 }}>
+          The day after a guest checks out can't be booked as a check-in, so your cleaner has a full day.
+        </p>
+      )}
       <div className="sb-field-row">
         <h4 className="sb-h4-grey">Cleaner email</h4>
         {isEditing
@@ -1581,7 +1606,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
   const [subLoading, setSubLoading] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
 
-  const [propFields, setPropFields] = useState({ title: '', property_headline: '', property_intro: '', address: '', latitude: '', longitude: '', location_type: 'coordinates' as 'address' | 'coordinates', bedrooms: '', beds: '', baths: '', max_guests: '', price_per_night: '', weekend_price: '', cleaning_fee: '', cleaner_email: '', cleaner_auto_notify: false });
+  const [propFields, setPropFields] = useState({ title: '', property_headline: '', property_intro: '', address: '', latitude: '', longitude: '', location_type: 'coordinates' as 'address' | 'coordinates', bedrooms: '', beds: '', baths: '', max_guests: '', price_per_night: '', weekend_price: '', cleaning_fee: '', cleaner_email: '', cleaner_auto_notify: false, min_stay_nights: '1', turnover_buffer: false });
   // Load AI/SEO file toggle defaults from sessionStorage (persisted across sessions)
   const getDefaultSeoFields = () => {
     try {
@@ -1762,7 +1787,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
         // while the admin is actively typing in one of these fields -- see isEditingRef
         // comment above. Only apply fresh DB values when not mid-edit.
         if (!isEditingRef.current) {
-        setPropFields({ title: pd.name || pd.title || '', property_headline: pd.property_headline || od?.property_headline || '', property_intro: pd.property_intro || '', address: pd.address || '', latitude: pd.latitude?.toString() || '', longitude: pd.longitude?.toString() || '', location_type: (pd.location_type as 'address' | 'coordinates') || 'coordinates', bedrooms: pd.bedrooms?.toString() || '', beds: pd.beds?.toString() || '', baths: pd.bathrooms?.toString() || '', max_guests: pd.max_guests?.toString() || '', price_per_night: pd.price_per_night?.toString() || '', weekend_price: pd.weekend_price?.toString() || '', cleaning_fee: pd.cleaning_fee?.toString() || '', cleaner_email: pd.cleaner_email || '', cleaner_auto_notify: !!pd.cleaner_auto_notify });
+        setPropFields({ title: pd.name || pd.title || '', property_headline: pd.property_headline || od?.property_headline || '', property_intro: pd.property_intro || '', address: pd.address || '', latitude: pd.latitude?.toString() || '', longitude: pd.longitude?.toString() || '', location_type: (pd.location_type as 'address' | 'coordinates') || 'coordinates', bedrooms: pd.bedrooms?.toString() || '', beds: pd.beds?.toString() || '', baths: pd.bathrooms?.toString() || '', max_guests: pd.max_guests?.toString() || '', price_per_night: pd.price_per_night?.toString() || '', weekend_price: pd.weekend_price?.toString() || '', cleaning_fee: pd.cleaning_fee?.toString() || '', cleaner_email: pd.cleaner_email || '', cleaner_auto_notify: !!pd.cleaner_auto_notify, min_stay_nights: String(pd.min_stay_nights ?? 1), turnover_buffer: !!pd.turnover_buffer });
         }
         // David (item 11): SEO section should pull its page title / meta
         // description from the website name and property description when
@@ -2093,6 +2118,8 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
             cleaning_fee: propFields.cleaning_fee !== '' ? parseFloat(propFields.cleaning_fee) : null,
             cleaner_email: propFields.cleaner_email || null,
             cleaner_auto_notify: propFields.cleaner_auto_notify,
+            min_stay_nights: Math.max(1, parseInt(propFields.min_stay_nights) || 1),
+            turnover_buffer: propFields.turnover_buffer,
             meta_description: seoFields.meta_description || null,
             og_image_url: seoFields.og_image_url || null,
             google_business_url: seoFields.google_business_url || null,
