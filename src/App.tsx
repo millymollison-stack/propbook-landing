@@ -269,14 +269,11 @@ function AppContent() {
       // always sets pending_publish_property_id first. Opening GetSite here would have
       // shown the normal onboarding UI with nothing left to act on the pending payment,
       // not actually completed anything -- so removed rather than left as a silent no-op.
+      // Security 2026-12-25: role is set server-side (save-site-records); browser writes to
+      // profiles.role are blocked by the protect_profile_privileged_columns trigger.
       if (user.role !== 'admin') {
         (async () => {
-          try {
-            await supabase.from('profiles').update({ role: 'admin' }).eq('id', user.id);
-            await refreshUser();
-          } catch (e: any) {
-            console.error('[App ?paid handler] role update failed:', e?.message || e);
-          }
+          try { await refreshUser(); } catch (e: any) { console.error('[App ?paid handler] refresh failed:', e?.message || e); }
         })();
       }
     }

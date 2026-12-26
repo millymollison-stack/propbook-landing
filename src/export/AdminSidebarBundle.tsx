@@ -98,16 +98,7 @@ const UserBookings = memo(function UserBookings({ bookings, onUpdateStatus, onRe
   // Staff admin OR the property's owner — both should see guest details and manage bookings.
   const canManage = isAdmin || !!canManagePropertyProp;
 
-  useEffect(() => { if (!isAdmin) loadAdminProfile(); }, [isAdmin]);
-
-  const loadAdminProfile = async () => {
-    try {
-      const { data } = await supabase.from('host_contact').select('*').eq('role', 'admin').limit(1).single(); // David 2026-09-22: public view, profiles table is locked down now
-      if (data) setAdminProfile(data);
-    } catch { /* silent */ }
-  };
-
-  const handleStatusUpdate = async (bookingId: string, status: 'approved' | 'denied', reason?: string) => {
+    const handleStatusUpdate = async (bookingId: string, status: 'approved' | 'denied', reason?: string) => {
     if (!onUpdateStatus) return;
     setIsUpdating(true);
     try { await onUpdateStatus(bookingId, status, reason); }
@@ -2289,17 +2280,11 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
         // publish flow (this effect or handlePublishFromSidebar) was doing that
         // anymore, so nobody who paid and published through the new flow ever became
         // an admin. Restoring it here, in the same place verification now happens.
+        // Security 2026-12-25: role/website_live are set server-side (save-site-records);
+        // the browser can no longer write them. Just refresh the session/user.
         if (user?.id) {
-          const { error: upgradeError } = await supabase
-            .from('profiles')
-            .update({ role: 'admin', website_live: true })
-            .eq('id', user.id);
-          if (upgradeError) {
-            console.error('[auto-publish-after-subscribe] Failed to upgrade role to admin:', upgradeError);
-          } else {
-            await supabase.auth.refreshSession();
-            await refreshUser();
-          }
+          await supabase.auth.refreshSession();
+          await refreshUser();
         }
 
         sessionStorage.removeItem('pending_publish_property_id');
