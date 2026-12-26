@@ -18,8 +18,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.39.7";
 // whenever needed (e.g. after a bulk CSV import of properties), but the
 // webhook is what should normally keep things in sync.
 //
-// GET https://jtzagpbdrqfifdisxipr.supabase.co/functions/v1/sync-stripe-account-statuses?key=<SYNC_SECRET>
-const SYNC_SECRET = "UReMaVYsZXPvzWoKrUBYX4h369Uc1mBe";
+// Security 2026-12-25: now requires a signed-in platform super admin (Authorization: Bearer <user JWT>);
+// the old ?key= secret was committed to git and is no longer accepted.
 
 export default Deno.serve({ verifyJwt: false }, async (req: Request) => {
   const corsHeaders = {
@@ -32,8 +32,16 @@ export default Deno.serve({ verifyJwt: false }, async (req: Request) => {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
 
-  const url = new URL(req.url);
-  if (url.searchParams.get("key") !== SYNC_SECRET) {
+  const supabaseAuth = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+  );
+  const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: { user: caller } } = await supabaseAuth.auth.getUser(bearer);
+  const { data: callerAdmin } = caller
+    ? await supabaseAuth.from("platform_admins").select("user_id").eq("user_id", caller.id).maybeSingle()
+    : { data: null };
+  if (!callerAdmin) {
     return new Response(JSON.stringify({ error: "Unauthorized" }),
       { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
