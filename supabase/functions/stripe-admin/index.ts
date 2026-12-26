@@ -30,14 +30,15 @@ Deno.serve(async (req: Request) => {
     );
     if (authError || !user) throw new Error("Unauthorized");
 
-    // Gate to saas_admin only
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
+    // Security 2026-12-25: gate to platform super admins (platform_admins). The old check
+    // compared profiles.role to 'saas_admin', a value the role enum does not have.
+    const { data: superAdmin } = await supabase
+      .from("platform_admins")
+      .select("user_id")
+      .eq("user_id", user.id)
       .maybeSingle();
 
-    if (profile?.role !== "saas_admin") throw new Error("Forbidden: saas_admin only");
+    if (!superAdmin) throw new Error("Forbidden: super admin only");
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
 
