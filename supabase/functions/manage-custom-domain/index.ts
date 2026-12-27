@@ -56,12 +56,21 @@ async function handle(request) {
   return proxyHtml(PROPBOOK_ORIGIN + '/props/' + slug + '/index.html');
 }
 
+// Crawler files: retry a failed origin hop, and never cache a failure.
 async function proxyFile(originUrl, type) {
-  var res = await fetch(originUrl, {
-    cf: { cacheTtl: 300, cacheEverything: true, resolveOverride: '82.29.86.252' },
-  });
-  if (!res.ok) return new Response('Not found', { status: 404 });
-  return new Response(await res.text(), { headers: { 'Content-Type': type } });
+  var res = null;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    try {
+      res = await fetch(originUrl, {
+        cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 300, '300-599': -1 }, resolveOverride: '82.29.86.252' },
+      });
+      if (res.ok) return new Response(await res.text(), { headers: { 'Content-Type': type } });
+    } catch (e) {
+      res = null;
+    }
+  }
+  if (res && res.status === 404) return new Response('Not found', { status: 404 });
+  return new Response('Temporarily unavailable', { status: 503, headers: { 'Retry-After': '60' } });
 }
 
 async function proxyHtml(originUrl) {
