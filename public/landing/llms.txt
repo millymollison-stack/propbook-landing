@@ -3,3 +3,44 @@
 > PropBook gives vacation rental owners their own property website, so guests can find and book them directly, outside Airbnb.
 
 - [Home and pricing](https://www.propbook.pro/)
+
+## Questions and answers
+
+### How do I get my own booking website for my Airbnb property?
+Paste your Airbnb listing link into PropBook.pro. It builds a preview from your photos and text, which you can edit, and then you publish your own booking site.
+
+### How can I take direct bookings without Airbnb?
+PropBook.pro gives your property its own website with a booking calendar, booking requests by email and card payments through Stripe. It’s an affordable option for you.
+
+### How much does PropBook cost?
+Starter is $14.99 a month for one website, with hosting and AI search optimisation.
+
+### Does PropBook.pro take commission?
+No, PropBook.pro charges zero commission. A transaction fee of about 6% covers Stripe payment processing and setup.
+
+### How does that compare with Airbnb?
+PropBook charges a monthly subscription, zero commission and a transaction fee of about 6%. Airbnb's host fee can be up to 15.5%.
+
+### How long does it take to build a site?
+A preview takes a few seconds to a minute.
+
+### Can I edit my photos and text?
+Yes. You can change the photos, headline, descriptions, prices and reviews.
+
+### Can I use my own domain name?
+Own domain is part of the Growth plan, listed at $24.99 a month and coming soon. Some sites already have their own domains attached.
+
+### Can I have more than one property?
+Starter covers one website. Growth adds a second and Spotlight ($99.99 a month) a third. Both are coming soon.
+
+### How do guests pay me?
+Guests pay by card through Stripe, and you connect a Stripe account to receive payouts.
+
+### Will my site show up in Google and AI search?
+Each published site has readable text, photos, search descriptions and files for AI tools. No service can guarantee a ranking.
+
+### Can I collect guest details?
+Hosts and guests communicate by email, so both have each other's details. To collect new guest contact details, a WiFi sign-up page lets guests leave their name and email before they see the password.
+
+### Can I cancel?
+Yes, at any time. A cancelled site is removed after 30 days.

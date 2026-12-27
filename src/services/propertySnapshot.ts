@@ -66,7 +66,7 @@
  */
 
 import { supabase } from '../lib/supabase';
-import { esc, jsonLd, metaDescription, pageTitle, publicUrl, shareImage, staticContent } from './seoContent';
+import { esc, faqSection, jsonLd, metaDescription, pageTitle, publicUrl, shareImage, staticContent } from './seoContent';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -259,7 +259,7 @@ export function injectPropertyDataIntoHtml(html: string, snapshot: PropertyDataS
   const dataScript = `<script>window.__PROPERTY_DATA__ = ${JSON.stringify(snapshot).replace(/</g, '\\u003c')};<\/script>`;
   // Inject before </head> so it executes before the React module loads.
   out = out.replace('</head>', () => `${jsonLd(snapshot, siteUrl)}${dataScript}</head>`);
-  out = out.replace('<div id="root"></div>', () => `<div id="root">${staticContent(snapshot)}</div>`);
+  out = out.replace('<div id="root"></div>', () => `<div id="root">${staticContent(snapshot)}</div>${faqSection(snapshot, siteUrl)}`);
   // Remove the template's placeholder body script entirely -- the real data
   // is now in <head>. Without this, the body placeholder would overwrite the
   // <head> data with the literal string '__PROPERTY_DATA__'.

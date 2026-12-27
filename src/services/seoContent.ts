@@ -9,6 +9,7 @@
  */
 import { supabase } from '../lib/supabase';
 import type { PropertyDataSnapshot } from './propertySnapshot';
+import { SITE_FAQS, type Faq } from './siteFaqs';
 
 // Surf House Baja: the template property and its live copy. New properties are
 // seeded with its text, which must not be published as their own.
@@ -20,8 +21,9 @@ const SEEDED_FIELDS = ['property_details', 'activities', 'local_area', 'getting_
 const TEMPLATE_WORDS = /\b(baja|ensenada|shipwrecks)\b/i;
 
 export async function stripSeededText(s: PropertyDataSnapshot): Promise<PropertyDataSnapshot> {
-  if (TEMPLATE_OWNERS.includes(s.id)) return { ...s, publicReviews: await loadReviews(s.id) };
-  const out = { ...s };
+  const { data: rates } = await supabase.from('properties').select('weekend_price,cleaning_fee').eq('id', s.id).maybeSingle();
+  const out = { ...s, ...(rates || {}) };
+  if (TEMPLATE_OWNERS.includes(s.id)) return { ...out, publicReviews: await loadReviews(s.id) };
   out.publicReviews = await loadReviews(s.id);
   await Promise.all(SEEDED_FIELDS.map(async f => {
     const value = s[f];
@@ -192,16 +194,47 @@ export function llmsTxt(s: PropertyDataSnapshot, siteUrl: string): string {
   if (facts(s).length) out.push('## Details', ...facts(s).map(f => `- ${f}`), '');
   if (s.amenities?.length) out.push('## Amenities', ...s.amenities.map(a => `- ${oneLine(a)}`), '');
   for (const [title, body] of sections(s)) out.push(`## ${title}`, body, '');
-  out.push('## Booking', `Check availability and book direct at ${publicUrl(s, siteUrl)}`, '');
+  out.push('## Booking', `- [Check availability and book direct](${publicUrl(s, siteUrl)})`, '');
   return out.join('\n');
 }
 
-export function faqAiTxt(s: PropertyDataSnapshot, siteUrl: string): string {
-  const qa: [string, string][] = [];
+/** Approved answers where there are some; otherwise built from the listing. */
+export function faqs(s: PropertyDataSnapshot, siteUrl: string): Faq[] {
+  const extra = s as PropertyDataSnapshot & { weekend_price?: number | string | null; cleaning_fee?: number | string | null };
+  const price = s.price_per_night
+    ? `From $${s.price_per_night}`
+      + (extra.weekend_price ? `, or $${extra.weekend_price} at weekends` : '')
+      + (extra.cleaning_fee ? `, plus a $${extra.cleaning_fee} cleaning fee` : '')
+      + '.'
+    : '';
+  const book: Faq = ['How do I book?', `Choose your dates at ${publicUrl(s, siteUrl)}`];
+  const approved = SITE_FAQS[s.slug];
+  if (approved) {
+    const list = approved.map((f): Faq | null => f ?? (price ? ['How much does it cost per night?', price] : null));
+    return [...list.filter((f): f is Faq => !!f), book];
+  }
+  const qa: Faq[] = [];
   if (s.address) qa.push(['Where is it?', oneLine(s.address)]);
-  if (facts(s).length) qa.push(['What size is it and what does it cost?', facts(s).join(', ')]);
+  const size = facts(s).filter(f => !f.startsWith('From'));
+  if (size.length) qa.push(['What size is it?', size.join(', ')]);
+  if (price) qa.push(['How much does it cost per night?', price]);
   if (s.amenities?.length) qa.push(['What amenities are there?', s.amenities.map(oneLine).join(', ')]);
-  if (s.getting_there) qa.push(['How do I get there?', oneLine(s.getting_there)]);
-  qa.push(['How do I book?', `Choose your dates at ${publicUrl(s, siteUrl)}`]);
-  return `FAQ: ${headline(s)}\n\n${qa.map(([q, a]) => `Q: ${q}\nA: ${a}\n`).join('\n')}`;
+  return [...qa, book];
+}
+
+export function faqAiTxt(s: PropertyDataSnapshot, siteUrl: string): string {
+  return `FAQ: ${headline(s)}\n\n${faqs(s, siteUrl).map(([q, a]) => `Q: ${q}\nA: ${a}\n`).join('\n')}`;
+}
+
+/** Sits after #root so visitors still see it once React has loaded. */
+export function faqSection(s: PropertyDataSnapshot, siteUrl: string): string {
+  const qa = faqs(s, siteUrl);
+  const items = qa.map(([q, a]) => `<details><summary class="hero-subtitle">${esc(q)}</summary><p class="sb-h4-grey">${esc(a)}</p></details>`).join('');
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: qa.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+  };
+  return `<section class="pb-faq"><style>.pb-faq{position:relative;background:#000;color:#fff;padding:32px 16px 96px;line-height:1.6}.pb-faq>div{max-width:860px;margin:0 auto}.pb-faq h2{font-size:1.1rem;font-weight:400;margin:0 0 12px;color:rgba(255,255,255,.73)}.pb-faq details{border-bottom:1px solid rgba(255,255,255,.15);padding:10px 0}.pb-faq summary{cursor:pointer;font-size:1rem!important;font-weight:400}.pb-faq p{margin:8px 0 0;font-weight:400}</style><div><h2>Questions and answers</h2>${items}</div></section>`
+    + `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
