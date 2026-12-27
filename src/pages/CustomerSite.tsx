@@ -628,7 +628,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
       const fileName = `${property.id}/${Date.now()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage
         .from('property-images')
-        .upload(fileName, file);
+        .upload(fileName, file, { cacheControl: "31536000", upsert: false });
       if (uploadError) throw uploadError;
       const { data: { publicUrl } } = supabase.storage
         .from('property-images')
@@ -772,7 +772,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
       const fileName = `${property.id}/${Date.now()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage
         .from('property-videos')
-        .upload(fileName, file);
+        .upload(fileName, file, { cacheControl: "31536000", upsert: false });
       if (uploadError) throw uploadError;
       const { data: { publicUrl } } = supabase.storage
         .from('property-videos')

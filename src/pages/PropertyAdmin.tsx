@@ -101,7 +101,7 @@ export function PropertyAdmin() {
     
     const { data: uploadData} = await supabase.storage
       .from('property-images')
-      .upload(fileName, file);
+      .upload(fileName, file, { cacheControl: "31536000", upsert: false });
     
     if (uploadData) {
       const { data: { publicUrl } } = supabase.storage

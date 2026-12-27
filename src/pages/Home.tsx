@@ -491,7 +491,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
       const fileName = `${targetPropertyId}/${Date.now()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage
         .from('property-images')
-        .upload(fileName, file);
+        .upload(fileName, file, { cacheControl: "31536000", upsert: false });
       if (uploadError) throw uploadError;
       const { data: { publicUrl } } = supabase.storage
         .from('property-images')
@@ -651,7 +651,7 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
       const fileName = `${targetPropertyId}/${Date.now()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage
         .from('property-videos')
-        .upload(fileName, file);
+        .upload(fileName, file, { cacheControl: "31536000", upsert: false });
       if (uploadError) throw uploadError;
       const { data: { publicUrl } } = supabase.storage
         .from('property-videos')
