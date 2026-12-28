@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Run every Propbook deploy in order so nothing gets forgotten:
+Run every SideBooker deploy in order so nothing gets forgotten:
   1. deploy_dev.py  -> /dev/assets/ bundle (all /props/<slug> property sites)
   2. deploy_app.py  -> /app/ build
-  3. deploy_seo.py  -> propbook.pro sitemap.php, llms.txt and home-page FAQ block
+  3. deploy_seo.py  -> sidebooker.com sitemap.php, llms.txt and home-page FAQ block
 
 Stops at the first failure so a broken step is never buried. Use --only dev,app,seo to run a subset.
 Usage:  python3 deploy_all.py            (everything)
@@ -17,7 +17,7 @@ proj = os.path.dirname(os.path.abspath(__file__))
 STEPS = [
     ("dev", "deploy_dev.py", "property-site bundle (/dev/assets/)"),
     ("app", "deploy_app.py", "app build (/app/)"),
-    ("seo", "deploy_seo.py", "propbook.pro SEO files (sitemap.php, llms.txt, FAQ)"),
+    ("seo", "deploy_seo.py", "sidebooker.com SEO files (sitemap.php, llms.txt, FAQ)"),
 ]
 
 only = None

@@ -4,7 +4,7 @@
 // verify_jwt is off on purpose: guests are anonymous. The function does its own validation.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ALLOWED = ["https://propbook.pro", "https://www.propbook.pro", "https://propbook.dev", "https://www.propbook.dev"];
+const ALLOWED = ["https://sidebooker.com", "https://www.sidebooker.com", "https://propbook.pro", "https://www.propbook.pro", "https://propbook.dev", "https://www.propbook.dev"];
 
 function cors(req: Request) {
   const origin = req.headers.get("origin") ?? "";

@@ -36,7 +36,7 @@ export interface DeployReactOptions {
 export async function deployReactApp(opts: DeployReactOptions): Promise<string> {
   const { slug, propertyId, supabaseUrl, supabaseAnonKey, onProgress } = opts;
   const basePath = `/props/${slug}/`;
-  const siteUrl = `https://www.propbook.pro/props/${slug}`;
+  const siteUrl = `https://sidebooker.com/props/${slug}`;
 
   onProgress?.(`Building React app for /props/${slug}/...`);
 

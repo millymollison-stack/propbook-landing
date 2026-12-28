@@ -133,7 +133,7 @@ export function generateTemplateHtml(template: string, data: NewSiteData, supaba
   // Brand/contact (not in scraped data — use defaults)
   const contactEmail = data.email || 'hello@propbook.pro';
   const brandHandle = '@' + data.slug || '@property';
-  const currentUrl = `https://www.propbook.pro/props/${data.slug}`;
+  const currentUrl = `https://sidebooker.com/props/${data.slug}`;
 
   // Amenity list (parsed from description keywords if available)
   const bedrooms = String(s?.bedrooms ?? 2);
@@ -203,7 +203,7 @@ export function generateTemplateHtml(template: string, data: NewSiteData, supaba
     <meta name="twitter:title" content="${customTitle}">
     <meta name="twitter:description" content="${metaDesc}">
     <meta name="twitter:image" content="${ogImage}">
-    <meta name="twitter:site" content="@propbookpro">
+    <meta name="twitter:site" content="@sidebooker">
     <!-- Product / Schema.org structured data -->
     <script type="application/ld+json">
 ${JSON.stringify({

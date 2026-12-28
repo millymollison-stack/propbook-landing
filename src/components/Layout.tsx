@@ -49,7 +49,7 @@ export function Layout({ children, isEditing, onToggleEdit, hasChanges, onSaveCh
   // from GetSite.tsx before checkout moved to the sidebar's Publish button.
   const [showPublishWelcome, setShowPublishWelcome] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const siteUrl = activeProperty?.site_url || (activeProperty?.slug ? `https://www.propbook.pro/props/${activeProperty.slug}` : window.location.href);
+  const siteUrl = activeProperty?.site_url || (activeProperty?.slug ? `https://sidebooker.com/props/${activeProperty.slug}` : window.location.href);
   // Display-only: David -- "Remove the https://www. from the url" -- the
   // full siteUrl (with protocol) is still what's copied and QR-encoded.
   const displaySiteUrl = siteUrl.replace(/^https?:\/\/(www\.)?/, '');
@@ -102,7 +102,7 @@ export function Layout({ children, isEditing, onToggleEdit, hasChanges, onSaveCh
     try {
       if (navigator.share) {
         await navigator.share({
-          title: siteName || '@propbook',
+          title: siteName || '@sidebooker',
           url: window.location.href,
         });
       } else {
@@ -137,7 +137,7 @@ export function Layout({ children, isEditing, onToggleEdit, hasChanges, onSaveCh
       <header className="site-nav-header header-transparent">
         <nav className="site-nav-shell">
           <a href={window.location.pathname} className="site-nav-brand">
-            <span className="site-nav-brand-text">{siteName || "@propbook"}</span>
+            <span className="site-nav-brand-text">{siteName || "@sidebooker"}</span>
           </a>
 
           <div className="site-nav-actions">
@@ -209,7 +209,7 @@ export function Layout({ children, isEditing, onToggleEdit, hasChanges, onSaveCh
         )}
         <div className={`copyright-footer${isEditing ?? false ? '' : ' footer-pad-top'}`}>
           <p className="copyright-text">
-            © {new Date().getFullYear()} {siteName || '@propbook'}. All rights reserved.
+            © {new Date().getFullYear()} {siteName || '@sidebooker'}. All rights reserved.
           </p>
         </div>
       </footer>

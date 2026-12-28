@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload sitemap.php and llms.txt to the web root, and add the Q&A block to the home page."""
+"""Upload the SideBooker home page, sitemap.php and llms.txt to the web root, and add the Q&A block to the home page."""
 import html
 import io
 import json
@@ -26,12 +26,12 @@ ftp.login(os.environ['FTP_USER'], os.environ['FTP_PASS'])
 ftp.cwd(root)
 if 'props' not in [n.rsplit('/', 1)[-1] for n in ftp.nlst()]:
     raise SystemExit(f'{root} has no props/ folder, so it is not the web root. Nothing uploaded.')
-for name in ('sitemap.php', 'llms.txt'):
+for name in ('index.html', 'sitemap.php', 'llms.txt'):
     with open(os.path.join(proj, 'public', 'landing', name), 'rb') as f:
         ftp.storbinary(f'STOR {name}', f)
     print('uploaded', name)
 
-# The live landing page is built elsewhere, so add the questions to the copy
+# The home page above is public/landing/index.html. Add the questions to the copy
 # that is on the server now. Safe to run again: the old block is replaced.
 buf = io.BytesIO()
 ftp.retrbinary('RETR index.html', buf.write)
@@ -53,4 +53,4 @@ else:
     ftp.storbinary('STOR index.html', io.BytesIO(page.replace('<footer>', block + '<footer>').encode('utf-8')))
     print('added questions to the home page')
 ftp.quit()
-print('Check: https://www.propbook.pro/sitemap.php')
+print('Check: https://sidebooker.com/sitemap.php')

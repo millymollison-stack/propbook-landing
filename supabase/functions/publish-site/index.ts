@@ -60,14 +60,14 @@ Deno.serve(async (req: Request) => {
       .from("properties")
       .update({
         status: "active",
-        site_url: `https://propbook.pro/props/${slug}`,
+        site_url: `https://sidebooker.com/props/${slug}`,
         server_ip: HOSTINGER_HOST,
         folder_path: DEST_PATH,
       })
       .eq("id", propertyId);
 
     return new Response(
-      JSON.stringify({ success: true, siteUrl: `https://propbook.pro/props/${slug}` }),
+      JSON.stringify({ success: true, siteUrl: `https://sidebooker.com/props/${slug}` }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {

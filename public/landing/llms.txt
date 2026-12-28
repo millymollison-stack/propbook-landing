@@ -1,25 +1,25 @@
-# PropBook
+# SideBooker
 
-> PropBook gives vacation rental owners their own property website, so guests can find and book them directly, outside Airbnb.
+> SideBooker gives vacation rental owners a simple website of their own, so they can grow direct bookings on the side, with zero commission.
 
-- [Home and pricing](https://www.propbook.pro/)
+- [Home and pricing](https://sidebooker.com/)
 
 ## Questions and answers
 
 ### How do I get my own booking website for my Airbnb property?
-Paste your Airbnb listing link into PropBook.pro. It builds a preview from your photos and text, which you can edit, and then you publish your own booking site.
+Paste your Airbnb listing link into SideBooker. It builds a preview from your photos and text, which you can edit, and then you publish your own booking site.
 
-### How can I take direct bookings without Airbnb?
-PropBook.pro gives your property its own website with a booking calendar, booking requests by email and card payments through Stripe. It’s an affordable option for you.
+### How can I take direct bookings on the side?
+SideBooker gives your property its own website with a booking calendar, booking requests by email and card payments through Stripe. Keep your Airbnb listing and add direct bookings alongside it.
 
-### How much does PropBook cost?
+### How much does SideBooker cost?
 Starter is $14.99 a month for one website, with hosting and AI search optimisation.
 
-### Does PropBook.pro take commission?
-No, PropBook.pro charges zero commission. A transaction fee of about 6% covers Stripe payment processing and setup.
+### Does SideBooker take commission?
+No, SideBooker charges zero commission. A transaction fee of about 6% covers Stripe payment processing and setup.
 
 ### How does that compare with Airbnb?
-PropBook charges a monthly subscription, zero commission and a transaction fee of about 6%. Airbnb's host fee can be up to 15.5%.
+SideBooker charges a monthly subscription, zero commission and a transaction fee of about 6%. Airbnb's host fee can be up to 15.5%.
 
 ### How long does it take to build a site?
 A preview takes a few seconds to a minute.
@@ -39,8 +39,8 @@ Guests pay by card through Stripe, and you connect a Stripe account to receive p
 ### Will my site show up in Google and AI search?
 Each published site has readable text, photos, search descriptions and files for AI tools. No service can guarantee a ranking.
 
-### Can I collect guest details?
-Hosts and guests communicate by email, so both have each other's details. To collect new guest contact details, a WiFi sign-up page lets guests leave their name and email before they see the password.
+### Can I build a relationship with my guests?
+Yes. Guests who book direct deal with you by email, so you have each other's details. A WiFi sign-up page also lets guests leave their name and email before they see the password.
 
 ### Can I cancel?
 Yes, at any time. A cancelled site is removed after 30 days.

@@ -248,7 +248,7 @@ export function Casablanca1() {
               <p className="cs-guests">Up to {property.max_guests} guests</p>
             )}
             <a
-              href={`https://propbook.pro/pay/${property.id}`}
+              href={`https://sidebooker.com/pay/${property.id}`}
               className="cs-book-btn"
             >
               Book now

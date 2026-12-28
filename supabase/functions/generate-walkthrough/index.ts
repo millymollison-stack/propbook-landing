@@ -8,7 +8,7 @@
 //   start  {propertyId, kind:'manual'|'auto'}   -> {job}
 //   status {jobId}                              -> {job}  (polls provider)
 //   save   {jobId}                              -> {job}  (copies to property-videos + gallery row)
-//   request {propertyId}                        -> {ok}   (emails the PropBook team to make the video by hand;
+//   request {propertyId}                        -> {ok}   (emails the SideBooker team to make the video by hand;
 //                                                          works even while the provider/kill switch is off)
 //
 // ABUSE CONTROLS
@@ -201,7 +201,7 @@ async function notifyReady(sb: any, job: any) {
     to: prof.email,
     firstName: (prof.full_name ?? "").split(" ")[0] || null,
     propertyName: prop.property_headline || prop.property_title || prop.title || prop.name || "your property",
-    siteUrl: `https://www.propbook.pro/props/${prop.slug}/`,
+    siteUrl: `https://sidebooker.com/props/${prop.slug}/`,
     videoUrl: job.result_url,
     heroUrl: (prop.images ?? []).find((x: unknown) => typeof x === "string" && !/\.(mp4|mov|webm)(\?|$)/i.test(x as string)) ?? null,
   });
@@ -279,7 +279,7 @@ Deno.serve(async (req: Request) => {
         ownerName: oprof?.full_name ?? null,
         propertyName: rp.property_headline || rp.property_title || rp.title || rp.name || rp.slug,
         slug: rp.slug,
-        siteUrl: `https://www.propbook.pro/props/${rp.slug}/`,
+        siteUrl: `https://sidebooker.com/props/${rp.slug}/`,
         photoCount: (rp.images ?? []).filter((x: unknown) => typeof x === "string").length,
       });
       if (sent) await sb.from("walkthrough_requests").update({ emailed_at: new Date().toISOString() }).eq("id", reqRow.id);

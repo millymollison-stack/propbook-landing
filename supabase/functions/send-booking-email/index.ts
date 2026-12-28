@@ -45,7 +45,7 @@ async function sendEmail(to: string, subject: string, html: string) {
       'Authorization': `Bearer ${RESEND_API_KEY}`,
     },
     body: JSON.stringify({
-      from: 'PropBook.Pro <hello@updates.mollisondavid.com>',
+      from: 'SideBooker <hello@updates.mollisondavid.com>',
       to: [to],
       subject,
       html,
@@ -230,7 +230,7 @@ function getEmailContent(data: BookingEmailRequest): { subject: string; html: st
         <p>We wanted to give you a heads up: your subscription for <strong>${property.title}</strong> was cancelled, and the site (along with its photos, bookings, and reviews) is scheduled to be permanently removed in <strong>${days} ${dayWord}</strong>.</p>
         <p>If you'd like to keep it, just renew your plan any time before then and everything stays exactly as it is — nothing else needs to change.</p>
         <p>No pressure either way, and we're genuinely happy to help if anything about this is unclear or if you've run into an issue along the way — just reply to this email or reach us at <a href="mailto:hello@propbook.pro">hello@propbook.pro</a> and we'll sort it out with you.</p>
-        <p>Thanks for building with PropBook.</p>
+        <p>Thanks for building with SideBooker.</p>
       `,
     };
   }

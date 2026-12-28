@@ -610,7 +610,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
        return;
      }
      console.warn('[DEBUG building] Countdown expired - redirecting to fallback');
-     window.location.href = 'https://www.propbook.pro/';
+     window.location.href = 'https://sidebooker.com/';
    }
  }, [showBuilding, buildingCountdown, user]);
 

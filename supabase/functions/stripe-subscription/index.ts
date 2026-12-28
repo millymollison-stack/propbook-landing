@@ -183,12 +183,12 @@ Deno.serve(async (req: Request) => {
         : plan === 'spotlight' ? SPOTLIGHT_PRICE_ID
         : STARTER_PRICE_ID; // starter default
 
-      // Use the return_url from the frontend if provided, otherwise fall back to propbook.pro.
+      // Use the return_url from the frontend if provided, otherwise fall back to sidebooker.com.
       // Stripe will redirect the browser to this URL after payment.
       // Also strip trailing slash to avoid double-slash (e.g. http://localhost:5174/ + /?paid=true → //?paid=true)
       const baseUrl = body.return_url
         ? body.return_url.replace(/\?.*$/, '').replace(/\/$/, '')
-        : 'https://www.propbook.pro';
+        : 'https://sidebooker.com';
       const successUrl = `${baseUrl}/?paid=true&session_id={CHECKOUT_SESSION_ID}`;
       const cancelUrl = `${baseUrl}/?step=cancelled`;
 

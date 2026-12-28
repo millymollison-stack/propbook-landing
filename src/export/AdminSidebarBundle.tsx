@@ -799,7 +799,7 @@ function WebsiteSection({ siteUrl, websiteName, propertySlug, propertyId, effect
   };
 
   const handleDisconnectDomain = async () => {
-    if (!window.confirm('Disconnect this domain? Visitors will need to use your propbook.pro link until you reconnect it.')) return;
+    if (!window.confirm('Disconnect this domain? Visitors will need to use your sidebooker.com link until you reconnect it.')) return;
     setDomainLoading(true);
     setDomainActionError(null);
     try {
@@ -2220,7 +2220,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
       // module scripts enforce CORS, there are no CORS headers on that
       // static file, so it silently fails and the page never renders.
       // Bare domain keeps the redirect same-origin with its own assets.
-      const siteUrl = `https://propbook.pro/props/${existingSlug}`;
+      const siteUrl = `https://sidebooker.com/props/${existingSlug}`;
       sessionStorage.setItem('popup_site_url', siteUrl);
 
       // Persist AI/SEO file toggles to sessionStorage so they survive page reloads

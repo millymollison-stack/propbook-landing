@@ -217,7 +217,7 @@ export function SaasAdminDashboard() {
                 <DollarSign className="h-5 w-5 text-white" />
               </div>
               <div>
-                <p className="text-sm font-bold text-gray-900">PropBook Payments</p>
+                <p className="text-sm font-bold text-gray-900">SideBooker Payments</p>
                 <p className="text-xs text-gray-500">SaaS Admin</p>
               </div>
             </div>

@@ -85,14 +85,14 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
 })();
 </script>
     <script>
-// If ?paid=true (Stripe return), redirect to main propbook.pro to handle the migration
+// If ?paid=true (Stripe return), redirect to main sidebooker.com to handle the migration
 (function() {
   var params = new URLSearchParams(window.location.search);
   if (params.get('paid') === 'true') {
     var sessionId = params.get('session_id');
     var returnUrl = window.location.href; // Remember where we came from
     sessionStorage.setItem('migration_return_url', returnUrl);
-    var redirectUrl = 'https://www.propbook.pro/?paid=true';
+    var redirectUrl = 'https://sidebooker.com/?paid=true';
     if (sessionId) redirectUrl += '&session_id=' + encodeURIComponent(sessionId);
     window.location.replace(redirectUrl);
     return;
@@ -527,7 +527,7 @@ export function generateSiteHtml(template: string, data: NewSiteData): string {
   html = html.replace(/\{\{HERO_PRELOAD\}\}/g, /^https?:\/\//.test(heroImage) ? `<link rel="preload" as="image" href="${heroImage.replace(/"/g, '%22')}" fetchpriority="high" />` : '');
 
   // SEO meta tags
-  const siteUrl = `https://www.propbook.pro/props/${slug}`;
+  const siteUrl = `https://sidebooker.com/props/${slug}`;
   const pageTitle = data.customPageTitle || data.websiteName || '';
   const metaDesc = data.metaDescription || (data.websiteDesc || s?.description || '').slice(0, 160);
   const ogTitle = data.customPageTitle || data.propertyHeadline || data.websiteName || '';
@@ -642,7 +642,7 @@ export async function createNewSiteRecords(data: NewSiteData): Promise<{
       throw new Error(`Property insert failed: ${result.error || res.statusText}`);
     }
     const { propertyId } = result;
-    return { propertyId, siteUrl: `https://www.propbook.pro/props/${slug}`, slug };
+    return { propertyId, siteUrl: `https://sidebooker.com/props/${slug}`, slug };
   } catch (err) {
     console.error(`[${publishAttemptId}] [createNewSiteRecords] Error:`, err);
     throw err;
@@ -662,7 +662,7 @@ export async function duplicateSiteAfterPayment(
   seoFileToggles?: SeoFileToggles
 ): Promise<{ slug: string; propertyId: string; deployUrl: string }> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const siteUrl = `https://www.propbook.pro/props/${slug}`;
+  const siteUrl = `https://sidebooker.com/props/${slug}`;
   // Same correlation id as createNewSiteRecords -- carried in sessionStorage across the
   // "Save Site" -> "Go Live" step (and across the Stripe redirect in between) so both
   // halves of one publish attempt show up under the same id in the logs.

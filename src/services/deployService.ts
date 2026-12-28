@@ -117,7 +117,7 @@ export async function deploySiteToHostinger(
     );
 
     onProgress?.(100, 'Done!');
-    return { success: true, url: `https://propbook.pro/props/${slug}/` };
+    return { success: true, url: `https://sidebooker.com/props/${slug}/` };
   } catch (err) {
     console.error('[deploySiteToHostinger] Error:', err);
     return { success: false, error: String(err) };

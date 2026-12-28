@@ -30,7 +30,7 @@ export function UserMenu() {
   const navigate = useNavigate();
 
   const handleDisconnectDomain = async () => {
-    if (!window.confirm('Disconnect this domain? Visitors will need to use the propbook.pro link until you reconnect it.')) return;
+    if (!window.confirm('Disconnect this domain? Visitors will need to use the sidebooker.com link until you reconnect it.')) return;
     setDomainLoading(true);
     setDomainActionError(null);
     try {

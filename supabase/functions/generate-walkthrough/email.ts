@@ -4,7 +4,7 @@
 // Video in email: Gmail/Outlook don't play <video>, Apple Mail does. So the
 // markup is a <video> with the property photo as poster, and a clickable
 // photo as its fallback; every client also gets the buttons below it.
-const FROM = "PropBook.Pro <hello@updates.mollisondavid.com>";
+const FROM = "SideBooker <hello@updates.mollisondavid.com>";
 const BRAND = "#C355C0";
 const SUBJECT = "Your property walkthrough video";
 
@@ -24,9 +24,9 @@ export async function sendWalkthroughReadyEmail(a: {
     "Imagine guests walking through your place before they ever book.", "",
     `We took the photos from your listing and turned them into a 30 second walkthrough video of ${a.propertyName}. Watch it here:`,
     a.videoUrl, "",
-    "That's what your own PropBook.pro website can do: your own booking site, your own brand, and your own relationship with every guest who stays. No marketplace standing between you and the people who love your place.",
-    "", "Walkthrough videos like this are only available on propbook.pro.", "",
-    `See your site: ${a.siteUrl}`, "", "The PropBook.pro team",
+    "That's what your own SideBooker website can do: your own booking site, your own brand, and your own relationship with every guest who stays. No marketplace standing between you and the people who love your place.",
+    "", "Walkthrough videos like this are only available on SideBooker.", "",
+    `See your site: ${a.siteUrl}`, "", "The SideBooker team",
   ].join("\n");
 
   const poster = a.heroUrl
@@ -47,8 +47,8 @@ We took the photos from your listing and turned them into a 30 second walkthroug
 <tr><td align="center" style="padding:0 32px 20px;">
 <a href="${esc(a.videoUrl)}" style="display:inline-block;background:${BRAND};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:6px;font-size:15px;">Open the video</a></td></tr>
 <tr><td style="padding:8px 32px;font-size:16px;line-height:1.6;">
-That's what your own PropBook.pro website can do. Your own booking site, your own brand, and your own relationship with every guest who stays. No marketplace standing between you and the people who love your place.</td></tr>
-<tr><td style="padding:8px 32px;font-size:16px;line-height:1.6;"><strong>Walkthrough videos like this are only available on propbook.pro.</strong></td></tr>
+That's what your own SideBooker website can do. Your own booking site, your own brand, and your own relationship with every guest who stays. No marketplace standing between you and the people who love your place.</td></tr>
+<tr><td style="padding:8px 32px;font-size:16px;line-height:1.6;"><strong>Walkthrough videos like this are only available on SideBooker.</strong></td></tr>
 <tr><td style="padding:8px 32px 28px;font-size:15px;line-height:1.6;">
 <a href="${esc(a.siteUrl)}" style="color:${BRAND};">See your site</a></td></tr>
 </table></td></tr></table></body></html>`;

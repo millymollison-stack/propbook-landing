@@ -45,7 +45,7 @@ export function WifiGuestsPanel({ property }: { property: Property }) {
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState('');
 
-  const wifiUrl = `https://www.propbook.pro/props/${property.slug}/wifi/`;
+  const wifiUrl = `https://sidebooker.com/props/${property.slug}/wifi/`;
 
   // David/Claude 2026-12-13: "Print fridge WiFi QR code" -- generates the
   // same fridge-card layout David approved (brand-colored top/bottom

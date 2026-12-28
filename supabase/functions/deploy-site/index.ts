@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
     if (!property) throw new Error("Property not found");
     if (property.owner_id !== user.id) throw new Error("Not authorized");
 
-    const siteUrl = `https://www.propbook.pro/props/${slug}`;
+    const siteUrl = `https://sidebooker.com/props/${slug}`;
 
     // ── Step 1: Use browser-provided pre-built HTML (generated from current SPA_TEMPLATE) ──
     // Browser has the latest code — always prefer its HTML over the Mac Mini build

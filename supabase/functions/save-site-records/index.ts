@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
 
     console.log(logPrefix, '[save-site-records] title:', title, 'slug:', slug, 'refKeys:', Object.keys(ref));
 
-    const siteUrl = `https://www.propbook.pro/props/${slug}`;
+    const siteUrl = `https://sidebooker.com/props/${slug}`;
 
     // Use upsert to handle the case where owner_id already has a property — update it
     // instead of failing with "duplicate key" error on the owner_id unique constraint.

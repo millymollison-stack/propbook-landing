@@ -1,5 +1,5 @@
 <?php
-// Sitemap of every published property site under propbook.pro, read live so
+// Sitemap of every published property site under sidebooker.com, read live so
 // new sites appear without a deploy. Sites on their own domain have their own
 // sitemap there and are left out (a sitemap can't list another domain).
 $url = 'https://jtzagpbdrqfifdisxipr.supabase.co/rest/v1/properties'
@@ -22,7 +22,7 @@ if (!is_array($rows)) { http_response_code(503); exit; } // try again later, don
 header('Content-Type: application/xml; charset=UTF-8');
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-echo "  <url><loc>https://www.propbook.pro/</loc></url>\n";
+echo "  <url><loc>https://sidebooker.com/</loc></url>\n";
 foreach ($rows as $r) {
     $slug = $r['slug'] ?? '';
     if (!preg_match('/^[a-z0-9-]+$/i', $slug)) continue;
@@ -30,6 +30,6 @@ foreach ($rows as $r) {
     if (!empty($r['custom_domain']) && ($r['custom_domain_status'] ?? '') === 'active') continue;
     if ($slug === 'surfhousebaja-admin-copy') continue; // template copy, would duplicate
     if (!is_file(__DIR__ . "/props/$slug/index.html")) continue;
-    echo "  <url><loc>https://www.propbook.pro/props/$slug/</loc></url>\n";
+    echo "  <url><loc>https://sidebooker.com/props/$slug/</loc></url>\n";
 }
 echo "</urlset>\n";

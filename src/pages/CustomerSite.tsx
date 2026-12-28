@@ -858,7 +858,7 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
         <div className="text-center">
           <h1 className="cs-notfound-title">Site not found</h1>
           <p className="cs-notfound-message">{error || 'This site does not exist.'}</p>
-          <a href="https://propbook.pro" className="cs-notfound-link">Go to propbook.pro</a>
+          <a href="https://sidebooker.com" className="cs-notfound-link">Go to sidebooker.com</a>
         </div>
       </div>
     );

@@ -7,7 +7,7 @@ Deno.serve({ verifyJwt: false }, async (req: Request) => {
   // safety net in case something outside this repo (a Stripe Dashboard-configured URL,
   // an old bookmark) hits this endpoint without it -- fail safe to production, not a dead
   // local dev port.
-  const redirectTo = url.searchParams.get('redirect') || 'https://propbook.pro/app/';
+  const redirectTo = url.searchParams.get('redirect') || 'https://sidebooker.com/app/';
 
   console.log('[stripe-return] HIT! session_id:', sessionId);
 

@@ -3,18 +3,78 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>propbook.pro</title>
+    <title>SideBooker — Grow your direct bookings on the side</title>
+    <meta name="description" content="SideBooker gives your vacation rental its own simple website. Take direct bookings on the side, build your brand and guest relationships over time, keep zero commission, and get found by AI searches.">
+    <meta name="robots" content="index, follow">
+    <script>
+    // propbook.pro is now SideBooker: send visitors on the old domain to the new one.
+    if (/(^|\.)propbook\.pro$/i.test(location.hostname)) {
+      location.replace('https://sidebooker.com' + location.pathname + location.search + location.hash);
+    }
+    </script>
+    <link rel="canonical" href="https://sidebooker.com/">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://sidebooker.com/">
+    <meta property="og:title" content="SideBooker — Grow your direct bookings on the side">
+    <meta property="og:description" content="Take direct bookings on the side with a simple website of your own: your brand, your guests, zero commission, found by AI searches.">
+    <meta property="og:image" content="https://sidebooker.com/og-image.png">
+    <meta property="og:site_name" content="SideBooker">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="https://sidebooker.com/">
+    <meta name="twitter:title" content="SideBooker — Grow your direct bookings on the side">
+    <meta name="twitter:description" content="Take direct bookings on the side with a simple website of your own: your brand, your guests, zero commission, found by AI searches.">
+    <meta name="twitter:image" content="https://sidebooker.com/og-image.png">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "SideBooker",
+      "url": "https://sidebooker.com",
+      "description": "SideBooker gives vacation rental owners a simple website to take direct bookings on the side, with zero commission and AI-search-ready pages.",
+      "applicationCategory": "BusinessApplication",
+      "offers": {
+        "@type": "Offer",
+        "price": "14.99",
+        "priceCurrency": "USD",
+        "description": "Starter plan, per month"
+      }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "SideBooker — Grow your direct bookings on the side",
+      "url": "https://sidebooker.com",
+      "description": "A simple website for your rental, so you can take direct bookings on the side."
+    }
+    </script>
+
+    <!-- 2026-12-13 speed fix: load the hero image first, sized per screen -->
+    <link rel="preload" as="image" href="site/images/surfhousebaja-hero-960.webp" media="(max-width: 960px)" fetchpriority="high">
+    <link rel="preload" as="image" href="site/images/surfhousebaja-hero-1920.webp" media="(min-width: 961px)" fetchpriority="high">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Work+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@400;500&family=Fraunces:wght@400;500&family=Cormorant+Garamond:wght@400;500;600&family=DM+Serif+Display&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
 
     <style>
         /* ============================================================
            VARIABLES
         ============================================================ */
         :root {
-            --primary:       #c355c0;
-            --primary-dark:  #b13eae;
+            /* Same brand tokens propbook.dev itself falls back to (var(--brand,
+               #c355c0) / var(--brand-hover, #b13eae)) -- hardcoded here since
+               the marketing site isn't tied to one property's custom color. */
+            --brand:          #c355c0;
+            --brand-hover:    #b13eae;
+            --font-accent:    'Playfair Display', serif;
+            --font-body:      'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             --text-light:     #ffffff;
             --text-muted:     rgba(255, 255, 255, 0.7);
             --glass:          rgba(255, 255, 255, 0.12);
@@ -28,13 +88,35 @@
            RESET & BASE
         ============================================================ */
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-        html { scroll-behavior: smooth; }
+        html {
+            scroll-behavior: smooth;
+            /* David: page "slides left, reveals black space on the right"
+               on load, settling once you scroll past it. Root cause: the
+               .moment slide-in animations start each panel translated
+               off-screen (some to the right), and an off-screen transform
+               still counts toward the page's scrollable width unless
+               something clips it -- so before those panels scroll into
+               view and animate to rest, the document was genuinely wider
+               than the viewport. Clipping horizontal overflow here is the
+               general fix (covers this and any future slide-in the same
+               way), rather than tuning each animation's distance. */
+            overflow-x: hidden;
+        }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: var(--font-body);
             font-size: 16px;
             line-height: 1.5;
             color: var(--text-light);
             background: var(--bg);
+            /* David: still seeing the page "slide about" on a real phone even
+               though html's overflow-x: hidden (above) fixes it in desktop
+               responsive-mode testing. iOS Safari's rubber-band/elastic
+               overscroll can reveal horizontal overflow that overflow-x:
+               hidden on <html> alone doesn't fully suppress during a
+               momentum scroll -- setting it on body too, plus a hard
+               max-width, closes that gap. */
+            overflow-x: hidden;
+            max-width: 100vw;
         }
         a      { text-decoration: none; color: inherit; }
         ul     { list-style: none; }
@@ -60,8 +142,7 @@
             padding: clamp(16px, 4vw, 28px) clamp(20px, 5vw, 40px);
             z-index: 100;
         }
-        .nav__logo  { display: flex; align-items: center; gap: 10px; }
-        .nav__icon  { font-size: clamp(1.2rem, 3vw, 1.6rem); opacity: 0.9; }
+        .nav__logo  { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
         .nav__brand { font-size: clamp(0.9rem, 2.2vw, 1.2rem); font-weight: 500; letter-spacing: 0.02em; }
         .nav__links { display: flex; align-items: center; gap: 20px; }
         .nav__link {
@@ -71,22 +152,140 @@
             transition: color 0.3s;
         }
         .nav__link:hover { color: var(--text-light); }
-        .nav__cta {
-            padding: 8px 18px;
-            background: rgba(255, 255, 255, 0.2);
-            backdrop-filter: blur(8px);
-            border-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            transition: background 0.3s;
+        /* Sign in is a real <button> now (it opens the auth modal
+           instead of linking out), reset to read exactly like the <a>
+           version it replaced. */
+        .nav__link-btn { background: none; border: none; cursor: pointer; font: inherit; }
+        /* David: "put the button box from the mouse over state on the
+           button in normal state and then adjust the transparency on
+           mouse over ... the nav should look the same and be the same as
+           the nav on the app." This is a value-for-value match of
+           propbook.dev's Layout.tsx .nav-btn.nav-btn-glass (own
+           .nav__signin-btn name -- just matching the look, no shared
+           class with the app so there's nothing to collide with). */
+        .nav__signin-btn {
+            display: inline-flex;
+            align-items: center;
+            height: 2.25rem;
+            padding: 0 0.85rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.92);
+            transition: background 0.15s ease, color 0.15s ease;
         }
-        .nav__cta:hover { background: rgba(255, 255, 255, 0.3); }
+        .nav__signin-btn:hover { background: rgba(255, 255, 255, 0.28); color: #fff; }
+        /* Share button restyled to match the app's .nav-share-btn --
+           transparent by default, icon + "Share" label, subtle highlight
+           on hover -- kept under our own double-underscore .nav__share-*
+           names (not the app's single-hyphen .nav-share-btn/.nav-share-label)
+           because StaticPropertyPreview.css injects its OWN .nav-share-btn
+           rule into this same document when the preview opens (it styles
+           the customer-site nav it renders); reusing that exact name here
+           would risk the same silent-override bug .cs-share-overlay had. */
+        .nav__share-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            height: 2.25rem;
+            padding: 0 0.6rem;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .nav__share-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+        .nav__share-label { display: none; }
+        @media (min-width: 640px) { .nav__share-label { display: inline; } }
+
+        /* Share/QR popup for the top nav -- own .nav-share-* classes (NOT
+           .cs-share-*): the site preview injects StaticPropertyPreview.css
+           into the document too, and it defines its own .cs-share-overlay
+           with a conflicting default (display:flex) for its per-property
+           share popup -- reusing that name here made this top-nav popup
+           pop open, empty, the moment the preview opened. Same visual
+           treatment as Layout.tsx's real share popup, just under names
+           that can't collide with it. */
+        .nav-share-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 10020;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Inter', sans-serif;
+        }
+        .nav-share-overlay.is-open { display: flex; }
+        .nav-share-modal {
+            background: rgba(10, 10, 10, 0.90);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 32px 36px;
+            max-width: 380px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+            position: relative;
+            margin: auto;
+        }
+        .nav-share-modal .popup-close { color: rgba(255, 255, 255, 0.5); }
+        .nav-share-modal .popup-close:hover { color: #fff; }
+        .nav-share-icon-circle {
+            width: 56px; height: 56px;
+            background: var(--brand);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 16px;
+        }
+        .nav-share-title {
+            /* David: "wrong title font" -- was plain uppercase text with no
+               scale, unlike every other title on the page (.pb-title's
+               Initial Caps + 20%-taller treatment). Brought in line. */
+            margin: 0 0 6px;
+            color: #fff;
+            font-family: var(--font-accent), serif;
+            font-size: 1.3rem;
+            font-weight: 400;
+            text-transform: capitalize;
+            transform: scaleY(1.2);
+            transform-origin: bottom;
+        }
+        .nav-share-subtitle { margin: 0 0 20px; color: rgba(255, 255, 255, 0.6); font-size: 0.9rem; }
+        .nav-share-qr-wrap { margin-bottom: 20px; display: flex; justify-content: center; }
+        .nav-share-qr-img { border-radius: 12px; border: 6px solid #fff; display: block; }
+        .nav-share-url-box {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 8px;
+            font-size: 0.82rem;
+            color: #fff;
+            word-break: break-all;
+            font-family: monospace;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+        .nav-share-url-box:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.2); }
+        .nav-share-copied { margin: 8px 0 0; color: var(--brand); font-size: 0.8rem; font-weight: 500; }
 
         /* ============================================================
            HERO
         ============================================================ */
         .hero {
             position: relative;
-            height: 900px;
+            /* 2026-12-14: was a fixed height: 700px with overflow hidden, which
+               cut off the text when it needed more room. Now it grows to fit. */
+            min-height: 700px;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -95,15 +294,33 @@
             padding: 60px 24px;
             overflow: hidden;
         }
+        /* Hero background is a slideshow of several property photos
+           (site/images/*.jpg) that crossfade -- .hero__bg-slide holds each
+           image, only .is-active is opaque; JS below rotates which one. */
         .hero__bg {
             position: absolute; inset: 0;
-            background: url('hero-bg.jpg') center/cover no-repeat;
             z-index: -2;
+            background: #111;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
         }
+        .hero__bg-slide {
+            position: absolute; inset: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: 0;
+            transition: opacity 2.5s ease;
+        }
+        .hero__bg-slide.is-active { opacity: 1; }
         .hero__bg::after {
             content: '';
             position: absolute; inset: 0;
             background: rgba(0, 0, 0, 0.15);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .hero__bg-slide { transition: none; }
         }
         .hero__content {
             position: relative; z-index: 1;
@@ -114,12 +331,16 @@
             border-radius: var(--radius);
         }
         .hero__title {
-            font-size: clamp(1.1rem, 2.8vw, 1.6rem);
+            font-family: var(--font-accent);
+            font-size: clamp(1.49rem, 3.78vw, 2.16rem);
             font-weight: 400;
-            letter-spacing: 0.02em;
-            text-transform: uppercase;
+            letter-spacing: 0.01em;
+            line-height: 1.35;
+            text-transform: capitalize;
             margin-bottom: 10px;
             color: rgba(255, 255, 255, 0.9);
+            transform: scaleY(1.2); /* David: "20% taller" -- was 1.17 */
+            transform-origin: bottom;
         }
         .hero__desc {
             font-size: clamp(0.72rem, 1.6vw, 0.88rem);
@@ -131,46 +352,118 @@
             margin-right: auto;
         }
         .hero__tagline {
-            font-size: clamp(0.86rem, 1.92vw, 1.06rem);
+            /* David 2026-10-27: "make the intro text larger via a media
+               query the same as we have it on the property sites and the
+               app" -- property sites/app use a flat 1.0925rem for body
+               copy (.body-on-light/.body-on-dark in index.css); this was
+               topping out at 1.06rem on desktop AND, worse, the existing
+               480px "body copy +25%" block below only ever targeted the
+               parent .hero__desc, which has zero effect here since this
+               span declares its own font-size (a child's own font-size
+               always wins over a parent rule, media query or not) -- the
+               mobile bump was silently never reaching this text at all. */
+            font-size: clamp(1rem, 2.2vw, 1.0925rem);
             color: var(--text-light);
             display: block;
         }
+        /* David 2026-10-28: "place the input and button side by side when
+           there's enough room to read both lines of text" -- flex-wrap
+           does this natively and exactly (the browser measures real text
+           width, not a guess): each item's own flex-basis is its true
+           minimum readable size, flex-grow:1 on both means whichever ends
+           up alone on a wrapped line stretches to fill it (keeping the
+           10-27 "full width, lined up" look), and the row only forms when
+           both basis widths + the gap actually fit. */
         .hero__cta {
             display: flex;
-            gap: 12px;
-            justify-content: center;
-            align-items: center;
             flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+            align-items: stretch;
+            width: 100%;
         }
         .hero__input-wrap {
             position: relative;
-            width: 45%;
+            /* David 2026-10-28: "still not on the same line when there's
+               space -- reduce the padding and check it." Measured in a
+               real headless render (Playwright, not guessed): at the
+               page's actual worst-case width (desktop, where
+               .hero__content's own side padding is maxed out) the row has
+               ~436px to work with; the input's placeholder needs ~213px
+               and the button's label needs ~202px at their new trimmed
+               padding below, so 218px + the button's auto width + the 6px
+               gap now clears that with room to spare instead of losing by
+               ~14px like the previous 230px/16px-padding version did.
+               shrink:0 so it's never squeezed narrower than this -- it
+               wraps to its own line instead. */
+            flex: 1 0 218px;
             display: flex;
             align-items: center;
         }
+        /* David 2026-10-27: "make the input and button larger so they line
+           up and you can read all the placeholder text inside the input"
+           -- the input was stuck at 0.8rem while the .btn below it (scoped
+           override, not the shared .btn rule -- that one's used site-wide)
+           is 1.05rem, so it read visibly smaller/shorter even stacked at
+           full width, and "Paste your Airbnb listing" (longer than the old
+           "...URL" placeholder) no longer fit before the upload icon.
+           Matching font-size + padding here puts both controls at the same
+           height. */
         .hero__input {
             width: 100%;
-            padding: 12px 40px 12px 16px;
+            /* Right padding trimmed to the (now smaller) icon's real
+               clearance -- 18px icon + 8px offset = 26px, +2px breathing
+               room = 28px. Left trimmed to a plain 10px inset. */
+            padding: 14px 28px 14px 10px;
             border: 1px solid rgba(255, 255, 255, 0.3);
             border-radius: 4px;
             background: rgba(255, 255, 255, 0.15);
             backdrop-filter: blur(8px);
             color: var(--text-light);
-            font-size: 0.8rem;
+            font-size: 1rem;
+            text-align: center;
             transition: background 0.3s, border-color 0.3s;
+        }
+        /* Scoped to the hero CTA only -- .btn itself stays untouched since
+           it's shared with the nav/pricing buttons across the whole page.
+           flex-basis:auto -- the button's own label is real visible text,
+           so its natural content width IS its exact minimum, no guessing
+           needed (unlike the input's placeholder, which has no intrinsic
+           width of its own). */
+        .hero__cta .btn {
+            flex: 1 1 auto;
+            padding: 14px 12px;
+        }
+        /* David 2026-10-28: "when it jumps to two lines reduce the width
+           of both items by 25%" -- 598px is this pair's real,
+           headless-render-measured wrap point (not approximated from the
+           existing 480/540px breakpoints, which land inside the already-
+           stacked range but don't mark where it starts). flex-grow:0
+           stops either one from stretching to fill its line the way the
+           row layout above relies on; width:75% is what "both items"
+           narrower really needs since item width here only tracks basis
+           once grow is off. */
+        @media (max-width: 598px) {
+            .hero__input-wrap,
+            .hero__cta .btn {
+                flex: 0 0 75%;
+                width: 75%;
+            }
         }
         .hero__input::placeholder { color: rgba(255, 255, 255, 0.6); }
         .hero__input:focus {
             outline: none;
             background: rgba(255, 255, 255, 0.25);
-            border-color: var(--primary);
+            border-color: var(--brand);
         }
         .hero__icon {
             position: absolute;
-            right: 12px;
+            /* Trimmed alongside .hero__input's padding below -- see that
+               comment for why. */
+            right: 8px;
             top: 50%;
             transform: translateY(-50%);
-            width: 20px; height: 20px;
+            width: 18px; height: 18px;
             opacity: 0.5;
             transition: opacity 0.3s, filter 0.3s;
         }
@@ -184,6 +477,25 @@
             color: var(--text-muted);
             margin-top: 12px;
             opacity: 0.7;
+        }
+        .hero__stat {
+            /* David 2026-10-27: match .hero__tagline ("And you deserve
+               zero booking fees.") exactly. */
+            font-size: clamp(1rem, 2.2vw, 1.0925rem);
+            color: var(--text-muted);
+            line-height: 1.5;
+            max-width: 420px;
+            margin: 18px auto 0;
+        }
+        .hero__closer {
+            font-family: var(--font-accent), serif;
+            font-style: italic;
+            font-weight: 400;
+            font-size: clamp(0.98rem, 2.1vw, 1.2rem);
+            color: var(--text-light);
+            line-height: 1.4;
+            max-width: 420px;
+            margin: 14px auto 0;
         }
         .hero__scroll {
             position: absolute;
@@ -200,34 +512,244 @@
         }
 
         /* ============================================================
-           BUTTONS
+           BUTTONS -- .btn itself is the SAME class/rule the app uses
+           (src/index.css .btn: solid brand color, 6px radius, normal case,
+           1.2rem/500 weight) so primary CTAs look identical to in-app
+           buttons like "Sign in" / "Publish". The --secondary/--white/--full
+           modifiers stay landing-page-only since the app has no equivalent
+           (it only ever needs one button style per screen).
         ============================================================ */
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            max-width: 360px;
             padding: 12px 24px;
-            border-radius: 4px;
-            font-size: 0.8rem;
-            font-weight: 500;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
+            background: var(--brand);
+            color: white;
             border: none;
+            border-radius: 6px;
+            font-size: 1.05rem;
+            font-weight: 500;
             cursor: pointer;
-            transition: background 0.3s, transform 0.3s, color 0.3s;
+            transition: background-color 0.15s, transform 0.3s;
+            box-sizing: border-box;
+            text-align: center;
         }
-        .btn--primary   { background: var(--primary); color: var(--text-light); }
-        .btn--primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn:active { opacity: 0.7; }
         .btn--secondary {
-            background: rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.15);
             backdrop-filter: blur(8px);
             border: 1px solid rgba(255, 255, 255, 0.25);
             color: var(--text-light);
         }
-        .btn--secondary:hover { background: rgba(255, 255, 255, 0.45); transform: translateY(-1px); }
-        .btn--white     { background: var(--text-light); color: var(--primary); padding: 12px 28px; font-weight: 600; }
-        .btn--white:hover { background: rgba(255, 255, 255, 0.92); transform: translateY(-1px); }
-        .btn--full      { width: 100%; text-align: center; }
+        .btn--secondary:hover { background: rgba(255, 255, 255, 0.28); opacity: 1; }
+        .btn--white     { background: var(--text-light); color: var(--brand); font-weight: 600; }
+        .btn--white:hover { background: rgba(255, 255, 255, 0.92); opacity: 1; }
+        .btn--full      { width: 100%; max-width: 360px; margin: 0 auto; text-align: center; }
+
+        /* ============================================================
+           MODAL BACKDROP + CLOSE BUTTON -- shared by the scraped-data
+           preview popup (.auth-modal-backdrop is the generic fixed/flex
+           backdrop + .is-open toggle; .popup-close is the floating X).
+           Named .auth-modal-backdrop because it started life shared with
+           the sign in/up modals, which have since been removed in favor
+           of linking straight to propbook.pro/app -- kept as-is since
+           renaming would touch the one modal still using it for no
+           functional gain.
+        ============================================================ */
+        .auth-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 10001;
+            pointer-events: none;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .auth-modal-backdrop.is-open { display: flex; pointer-events: auto; }
+        /* #spp-auth-modal is nested inside #previewModal (also
+           .auth-modal-backdrop, z-index 10001) -- bump it above its own
+           ancestor so it actually renders on top when opened from inside
+           the preview, same as the share/map popups already do. */
+        #spp-auth-modal.is-open { z-index: 10020; }
+        .popup-close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: none;
+            border: none;
+            color: rgba(255,255,255,0.5);
+            font-size: 1.7rem;
+            cursor: pointer;
+            line-height: 1;
+            padding: 0;
+            width: auto;
+        }
+        .popup-close:hover { color: white; }
+
+        /* ============================================================
+           REAL SIGN IN / SIGN UP MODAL -- ported verbatim (markup + these
+           classes) from propbook.dev's src/pages/Login.tsx, Signup.tsx and
+           the matching rules in src/index.css, so the panel that opens
+           from this marketing page's own nav and from the site preview's
+           nav is pixel-for-pixel the same one the real app uses. Reuses
+           .auth-modal-backdrop / .popup-close above (this file's own
+           copies already matched the real app's). Two instances share
+           these classes: #nav-auth-modal (top nav) and #spp-auth-modal
+           (inside the site preview) -- see initAuthModal() below.
+        ============================================================ */
+        .auth-modal {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            pointer-events: auto;
+            background: rgba(10,10,10,0.90);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 40px;
+            max-width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.6);
+            text-align: left;
+            box-sizing: border-box;
+            margin: 0 auto;
+        }
+        .auth-modal h1 {
+            color: #fff;
+            font-size: clamp(1.98rem, 3.696vw, 2.475rem);
+            font-weight: 400;
+            text-transform: capitalize; /* Initial Caps -- matches .auth-modal h1 in the app */
+            margin-bottom: 20px;
+            font-family: var(--font-accent), serif;
+            text-align: center;
+            width: 100%;
+        }
+        .auth-modal p { text-align: center; width: 100%; color: var(--text-muted); }
+        .auth-modal form { width: 100%; display: flex; flex-direction: column; align-items: center; }
+        .auth-modal .popup-close { top: 12px; right: 16px; color: rgba(255,255,255,0.5); }
+        .auth-modal .btn { width: 100%; margin: 6px auto; display: block; }
+        .field-dark {
+            width: 100%;
+            max-width: 400px;
+            padding: 10px 14px;
+            margin: 2px 0 6px 0;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 6px;
+            background: #ffffff1a;
+            color: white;
+            font-size: clamp(0.9rem, 2vw, 1.1rem);
+            font-weight: 400;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            box-sizing: border-box;
+        }
+        .field-dark::placeholder { color: rgba(255,255,255,0.45); }
+        .field-dark:focus { outline: none; border-color: var(--brand); }
+        .popup-link {
+            color: var(--brand);
+            text-decoration: underline;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: inherit;
+            padding: 0;
+        }
+        .popup-link:hover { opacity: 0.8; }
+        .popup-error { color: #ff6b6b; font-size: 0.8rem; margin: 4px 0 0; text-align: center; width: 100%; }
+
+        /* Light modal panel -- same .modal-panel-light / .popup-close pairing
+           used for propbook's booking + review modals, reused here for the
+           scraped-data preview popup (it's a preview of a real light-themed
+           property site, so it gets the light variant). */
+        .modal-panel-light {
+            position: relative;
+            padding: 40px 0 0;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            color: #1a1a1a;
+            max-width: 480px;
+            width: 100%;
+            max-height: 85vh;
+            overflow: hidden;
+            animation: modalIn 0.3s ease;
+        }
+        .modal-panel-light .popup-close { color: rgba(0,0,0,0.35); top: 12px; right: 16px; }
+        .modal-panel-light .popup-close:hover { color: rgba(0,0,0,0.7); }
+        .modal-panel-light h1 {
+            /* David: "Website Preview also has the wrong styling for the
+               title in the modal" -- same fix as .nav-share-title above,
+               matching the .pb-title treatment used everywhere else. */
+            font-family: var(--font-accent);
+            font-size: clamp(1.3rem, 2.6vw, 1.6rem);
+            font-weight: 400;
+            text-transform: capitalize;
+            transform: scaleY(1.2);
+            transform-origin: bottom;
+            text-align: center;
+            padding: 0 40px 16px;
+            margin: 0;
+        }
+
+        /* Preview modal only: the base .modal-panel-light 480px cap is
+           sized for the (now-removed) auth forms. This popup previews a
+           full property website, so it should scale up on bigger screens
+           instead of staying pinned to that narrow width -- while still
+           reading as a preview, not the full landing page, so it's capped
+           below the page's own widest content sections (max 1100px). */
+        .preview-modal-panel {
+            max-width: min(92vw, 960px);
+            /* David 2026-10-27: "400px taller so I get to see more of the
+               site and hopefully the top of the booking calendar" -- the
+               base .modal-panel-light caps every modal (this one included)
+               at max-height:85vh, shared with the booking/review modals
+               site-wide, so it's overridden here rather than touched
+               there. Capped at 96vh (not 85vh+400px outright) so on a
+               short laptop screen it still tops out near-fullscreen
+               instead of running off the top/bottom of the viewport. */
+            max-height: min(calc(85vh + 400px), 96vh);
+            position: relative;
+            overflow-y: auto;
+        }
+        /* David: "show the site for 1600px and then continue to scroll
+           down to a white section that is 400px... do not have that fade
+           to white styling, that is not part of our design." -- the real
+           site content is hard-clipped at 1600px (no fade), immediately
+           followed in normal flow by a solid white 400px section. The
+           outer .modal-panel-light's own max-height/overflow-y (it's
+           already a scrolling panel) is what lets you scroll down through
+           both -- no separate scroll container or overlay needed. */
+        .spp-preview-clip {
+            max-height: 1600px;
+            overflow: hidden;
+        }
+        .spp-preview-gate-solid {
+            height: 300px;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            text-align: center;
+            padding: 24px;
+            box-sizing: border-box;
+        }
+        /* Reuses the exact same h1 the "Your Preview" title above uses
+           (.modal-panel-light h1) -- no separate class to keep in sync. */
+        .spp-preview-gate-solid h1 {
+            max-width: 420px;
+        }
 
         /* ============================================================
            SECTION HEADER
@@ -240,12 +762,16 @@
             margin-right: auto;
         }
         .section-header__title {
-            font-size: clamp(1.2rem, 2.7vw, 1.65rem);
+            font-family: var(--font-accent);
+            font-size: clamp(1.62rem, 3.65vw, 2.23rem);
             font-weight: 400;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
+            letter-spacing: 0.01em;
+            line-height: 1.35;
+            text-transform: capitalize;
             margin-bottom: 8px;
             color: rgba(255, 255, 255, 0.85);
+            transform: scaleY(1.2); /* David: "20% taller" -- was 1.17 */
+            transform-origin: bottom;
         }
         .section-header__sub {
             font-size: 0.85rem;
@@ -256,159 +782,522 @@
         /* ============================================================
            FEATURES
         ============================================================ */
-        .features {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 16px;
+        /* Benefit "moments": one point at a time, phone-width-first. Each
+           headline enters oversized + faint and settles to normal size +
+           full opacity once scrolled into view (.in-view added by the
+           IntersectionObserver below) -- the size grabs attention, then it
+           resolves to something actually meant to be read. Icons stay, small
+           and quiet, as a scan anchor -- they don't have to hold attention
+           on their own anymore. */
+        .moments {
+            max-width: 980px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
         }
-        .feature-card {
-            background: var(--glass);
-            backdrop-filter: blur(12px);
-            border: 1px solid var(--glass-border);
-            border-radius: var(--radius);
-            padding: 24px;
-            text-align: center;
-            transition: background 0.3s, transform 0.3s;
+        /* Each point is now a text column + a photo column. They alternate
+           sides (photo right, then left, ...) via nth-child(even), and the
+           two halves slide in from opposite sides on scroll -- text from
+           one edge, photo from the other -- instead of the old
+           single-column "grow from oversized text" treatment. */
+        .moment {
+            display: flex;
+            align-items: center;
+            gap: 40px;
+            padding: 36px 0;
+            /* Matches GetSite.tsx's popup <hr> lines (border-top: 1px solid
+               rgba(255,255,255,0.8)) instead of the much fainter
+               --glass-border, per David's consistency request. */
+            border-top: 1px solid rgba(255,255,255,0.8);
         }
-        .feature-card:hover {
-            background: rgba(255, 255, 255, 0.18);
-            transform: translateY(-2px);
+        .moment:first-of-type { border-top: none; padding-top: 0; }
+        /* David 2026-10-28: "<hr> above the first feature point, same
+           spacing as the points below" -- .moment's own divider is a
+           border-top + padding:36px 0 (36px either side of the line);
+           margin:36px 0 on this standalone <hr> reproduces that exact
+           36-line-36 pattern since it has no padding of its own to do it
+           with. Reset to plain cross-browser styling first -- a bare <hr>
+           otherwise renders as a 2px inset/grooved box, not a clean 1px
+           line matching .moment's. */
+        .moment-hr {
+            border: none;
+            height: 0;
+            border-top: 1px solid rgba(255,255,255,0.8);
+            margin: 36px 0;
         }
-        .feature-card__icon {
-            width: 42px; height: 42px;
-            background: var(--primary);
+        .moment:nth-child(even) { flex-direction: row-reverse; }
+        .moment-content { flex: 1 1 320px; min-width: 0; }
+        .moment-top {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .moment-index {
+            font-family: var(--font-accent);
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+            font-variant-numeric: tabular-nums;
+        }
+        .moment-icon {
+            width: 30px; height: 30px;
+            background: var(--brand);
             border-radius: 6px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 14px;
+            flex-shrink: 0;
         }
-        .feature-card__icon svg { width: 22px; height: 22px; stroke: var(--text-light); fill: none; }
-        .feature-card__title {
-            font-size: 0.9rem;
-            font-weight: 500;
-            margin-bottom: 6px;
-            letter-spacing: 0.03em;
+        .moment-icon svg { width: 16px; height: 16px; stroke: var(--text-light); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .moment-kicker {
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.45);
         }
-        .feature-card__text {
-            font-size: 0.8rem;
+        .moment-headline {
+            font-family: var(--font-accent);
+            font-weight: 400;
+            font-size: clamp(1.5rem, 3vw, 2rem);
+            line-height: 1.25;
+            color: var(--text-light);
+            margin: 0;
+            text-wrap: balance;
+        }
+        .moment-sub {
+            margin-top: 12px;
+            font-size: 0.85rem;
             color: var(--text-muted);
-            line-height: 1.5;
+            line-height: 1.6;
+            max-width: 38ch;
+        }
+        /* Photo half: fixed-ish aspect box with a diagonal (~115°) leading
+           edge instead of a plain rectangle. The cut mirrors depending on
+           which side the photo sits on so it always "points" toward the
+           text it's paired with. */
+        .moment-media {
+            flex: 1 1 280px;
+            min-width: 220px;
+            aspect-ratio: 4 / 3;
+            background-size: cover;
+            background-position: center;
+            border-radius: 6px;
+        }
+        .moment:nth-child(odd) .moment-media {
+            clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%);
+        }
+        .moment:nth-child(even) .moment-media {
+            clip-path: polygon(0 0, 84% 0, 100% 100%, 0 100%);
+        }
+        /* David: "remove the fade in from the features so the slide in
+           motion is more prominent" -- dropped the opacity 0->1 fade
+           entirely; elements stay fully visible and only the transform
+           slide animates now, which reads as a much more noticeable
+           motion than the fade+slide combo did. */
+        .moment-content, .moment-media {
+            transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .moment:nth-child(odd) .moment-content { transform: translateX(-28px); }
+        .moment:nth-child(odd) .moment-media { transform: translateX(28px); }
+        .moment:nth-child(even) .moment-content { transform: translateX(28px); }
+        .moment:nth-child(even) .moment-media { transform: translateX(-28px); }
+        .moment.in-view .moment-content,
+        .moment.in-view .moment-media {
+            transform: translateX(0);
+        }
+        /* David: "remove the stacking effect at a smaller screen width...
+           they are to slide in from the sides at any size" -- dropped the
+           mobile column-stack breakpoint entirely; the row layout (and its
+           slide-in-from-alternating-sides animation) now applies at every
+           width. */
+        @media (prefers-reduced-motion: reduce) {
+            .moment-content, .moment-media { transform: none !important; transition: none !important; }
+        }
+
+        /* ============================================
+           MOBILE (<=480px): FEATURES SECTION
+           David, after seeing it live: the 30/70 icon-column split "looked
+           broken" on panels 1 and 3 -- replaced with a much simpler single
+           panel per feature: icon on top (its own container still pops in,
+           then its symbol draws), the headline + description stacked
+           below it, full width, no photo. Each whole panel now slides in
+           hard from a side -- left for panels 1 and 3, right for panels 2
+           and 4 -- with a big, obvious travel distance ("I want it to get
+           your attention") instead of the old subtle 28px nudge.
+           ============================================ */
+        @media (max-width: 480px) {
+            .moment-media { display: none; }
+
+            .moment-content {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+            }
+            .moment-top {
+                flex-direction: column;
+                align-items: center;
+                gap: 8px;
+                margin-bottom: 12px;
+            }
+            .moment-index { display: none; }
+            .moment-sub { max-width: none; }
+
+            /* Panels 1 & 3 (odd) slide in from the left; 2 & 4 (even) from
+               the right. Big travel distance on purpose -- this is meant
+               to be a noticeable, attention-grabbing motion, not a subtle
+               nudge. */
+            .moment:nth-child(odd) .moment-content { transform: translateX(-90px); }
+            .moment:nth-child(even) .moment-content { transform: translateX(90px); }
+            .moment.in-view .moment-content { transform: translateX(0); }
+
+            /* Icon container pops into place first... */
+            .moment-icon {
+                transform: scale(0);
+                transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+                transition-delay: 0.15s;
+            }
+            .moment.in-view .moment-icon { transform: scale(1); }
+
+            /* ...then its symbol draws itself in. Each shape carries
+               pathLength="100" so one dasharray value works for every icon
+               regardless of its actual path geometry. */
+            .moment-icon svg > * {
+                stroke-dasharray: 100;
+                stroke-dashoffset: 100;
+                transition: stroke-dashoffset 0.5s ease-out;
+                transition-delay: 0.5s;
+            }
+            .moment.in-view .moment-icon svg > * { stroke-dashoffset: 0; }
+        }
+        @media (max-width: 480px) and (prefers-reduced-motion: reduce) {
+            .moment-content, .moment-icon, .moment-icon svg > * {
+                transform: none !important;
+                stroke-dashoffset: 0 !important;
+                transition: none !important;
+            }
         }
 
         /* ============================================================
-           EXAMPLES / PHONE FRAMES
-           The inline iframe styles are intentionally kept inline so you
-           can tweak the phone-frame preview scaling directly in the HTML.
+           SHOWCASE PANELS -- three alternating-side panels between the
+           benefits grid and pricing: "View an example site", "Build your
+           site with your Airbnb data", and "Template -> GetSite -> Live".
         ============================================================ */
-        .examples {
+        .showcase {
             position: relative;
-            padding: 80px 24px;
+            padding: 70px 24px;
             background: var(--bg);
+            overflow: hidden;
         }
-        .examples__bg {
-            position: absolute; inset: 0;
-            background: url('hero-bg.jpg') center/cover no-repeat;
-            opacity: 0.08;
+        .showcase__inner {
+            max-width: 900px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 48px;
+        }
+        .showcase--reverse .showcase__inner { flex-direction: row-reverse; }
+        .showcase__media, .showcase__text { flex: 1 1 0; min-width: 0; }
+        .showcase__eyebrow {
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--brand);
+            margin-bottom: 10px;
+        }
+        .showcase__title {
+            font-family: var(--font-accent);
+            font-size: clamp(1.76rem, 3.78vw, 2.43rem);
+            font-weight: 400;
+            line-height: 1.35;
+            text-transform: capitalize;
+            margin-bottom: 12px;
+            color: rgba(255, 255, 255, 0.92);
+            transform: scaleY(1.2); /* David: "20% taller" -- was 1.17 */
+            transform-origin: bottom;
+        }
+        .showcase__text p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+            margin-bottom: 22px;
+            max-width: 380px;
+        }
+
+
+        @media (max-width: 700px) {
+            .showcase__inner, .showcase--reverse .showcase__inner { flex-direction: column; }
+            .showcase__text p { max-width: none; }
+        }
+
+        /* "View a live booking site now" panel: text centered above a
+           full-width laptop mockup instead of the old half-width
+           two-column split, so the screenshot has real room to read. */
+        .showcase__inner--full {
+            flex-direction: column;
+            max-width: 1100px;
+        }
+        .showcase__text--centered {
+            text-align: center;
+            max-width: 560px;
+            margin: 0 auto 40px;
+        }
+        .showcase__text--centered p { margin-left: auto; margin-right: auto; }
+        .showcase__media--full { width: 100%; flex: none; }
+
+        .laptop-mock {
+            display: block;
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+            text-decoration: none;
+        }
+        .laptop-mock__screen {
+            position: relative;
+            background: #0b0b10;
+            border: 10px solid #1c1c22;
+            border-bottom: none;
+            border-radius: 14px 14px 4px 4px;
+            aspect-ratio: 16 / 10;
+            overflow: hidden;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+        }
+        .laptop-mock__screen::before {
+            content: '';
+            position: absolute;
+            top: 3px; left: 50%;
+            transform: translateX(-50%);
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.15);
+            z-index: 2;
+        }
+        .laptop-mock__img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: top center;
+            display: block;
+        }
+        .laptop-mock__base {
+            height: 18px;
+            background: linear-gradient(#3a3a42, #232329);
+            border-radius: 0 0 10px 10px;
+            position: relative;
+        }
+        .laptop-mock__base::after {
+            content: '';
+            position: absolute;
+            left: 50%; top: 0;
+            transform: translateX(-50%);
+            width: 90px; height: 7px;
+            background: #0b0b10;
+            border-radius: 0 0 7px 7px;
+        }
+        @media (max-width: 700px) {
+            .showcase__text--centered { margin-bottom: 28px; }
+        }
+
+        /* Panel background swapped to the laptop-and-hands image at 20%
+           opacity (was the screenshot -- that now lives in the laptop
+           mockup itself, see .laptop-mock--small's <img> below), and given
+           an explicit height since David wants this panel and the hero
+           both at 800px. */
+        .showcase--baja-bg {
+            isolation: isolate;
+            min-height: 700px;
+            display: flex;
+            align-items: center;
+        }
+        .showcase--baja-bg::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: url('site/images/laptop-and-hands.webp') center / cover no-repeat;
+            opacity: 1;
             z-index: 0;
         }
-        .examples__inner { position: relative; z-index: 1; }
-        .example-cards {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
+        .showcase--baja-bg .showcase__inner {
+            position: relative;
+            z-index: 1;
+            width: 100%;
         }
-        .example-cards > .example-card { width: 241px; }
-        .example-card__link {
-            display: block;
-            background: var(--surface);
+        /* David: "Make the image 100% Opacity. Put the Text and button in a
+           text container like the first section so the text can be read
+           over the image." -- same translucent dark box treatment as
+           .hero__content, reused here so the copy stays legible against
+           the now full-opacity background photo. */
+        .showcase__text-overlay {
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(4px);
             border-radius: var(--radius);
-            overflow: hidden;
-            border: 2px solid #111;
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-            transition: transform 0.3s, box-shadow 0.3s;
+            padding: clamp(24px, 5vw, 50px) clamp(16px, 3vw, 32px);
         }
-        .example-card__link:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
+        .showcase__text-overlay .showcase__title,
+        .showcase__text-overlay p {
+            color: rgba(255, 255, 255, 0.92);
         }
-        .example-card__view {
-            display: block;
-            text-align: center;
-            margin-top: 10px;
-            font-size: 0.8rem;
-            font-weight: 500;
-            letter-spacing: 0.04em;
-            color: rgba(255, 255, 255, 0.7);
-            transition: color 0.3s;
+
+        /* Q: David: "return the grid that put the text and the image next
+           to each other at a large screen width, reduce the size of the
+           screenshot image" -- shrinking the laptop mockup so it reads as
+           a half-column illustration again instead of the full-bleed
+           hero-sized version. */
+        .laptop-mock--small {
+            max-width: 460px;
         }
-        .example-card__view:hover { color: var(--text-light); }
 
         /* ============================================================
            PRICING
         ============================================================ */
-        .pricing-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 16px;
-            max-width: 800px;
-            margin: 0 auto;
+        /* David: "Make only one Pricing panel readable. The $10 one. The
+           other two panels can hide behind that panel on the left and
+           right side of it like they will become offers at a later
+           date." Replaces the old 3-up .pricing-grid with a stack: the
+           Starter card sits centered and fully interactive, Growth/Scale
+           peek out rotated and grayed-out from behind it, holding only
+           what's ADDED over the previous tier rather than a full
+           duplicate feature list. */
+        .pricing-stack {
+            position: relative;
+            max-width: 360px;
+            margin: 48px auto 0;
+            min-height: 480px;
         }
+        .pricing-stack .pricing-card--featured {
+            position: relative;
+            z-index: 3;
+        }
+        .pricing-card--peek {
+            position: absolute;
+            top: 22px;
+            width: 84%;
+            z-index: 1;
+            filter: grayscale(0.7);
+            opacity: 0.5;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .pricing-card--peek-left { left: -12%; transform: rotate(-7deg); }
+        .pricing-card--peek-right { right: -12%; transform: rotate(7deg); }
+        .pricing-stack:hover .pricing-card--peek { opacity: 0.75; }
+        .pricing-card--peek::before {
+            content: 'Coming Soon';
+            position: absolute;
+            top: -10px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.85);
+            color: #1a1a1a;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            z-index: 2;
+        }
+        .pricing-card__features--peek { margin: 0 0 12px; }
+        .pricing-card__features--peek li { font-size: 0.72rem; }
         .pricing-card {
             position: relative;
             background: rgba(255, 255, 255, 0.25);
             backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 10px;
-            padding: 28px 20px;
-            text-align: center;
+            padding: 20px 18px;
+            text-align: left;
             transition: transform 0.3s;
         }
         .pricing-card:hover { transform: translateY(-2px); }
         .pricing-card--featured {
-            border-color: var(--primary);
+            border-color: var(--brand);
+            border-width: 2px;
             transform: scale(1.02);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
         }
-        .pricing-card--featured:hover { transform: scale(1.03); }
+        .pricing-card--featured:hover { transform: scale(1.04) translateY(-2px); }
+        /* Badge text now comes from data-badge on the element so the same
+           ribbon mechanic can say "Available Now" on the one live tier
+           and "Coming Soon" on the two that aren't purchasable yet. */
         .pricing-card--featured::before {
-            content: 'Popular';
+            content: attr(data-badge);
             position: absolute;
             top: -10px; left: 50%;
             transform: translateX(-50%);
-            background: var(--primary);
-            padding: 3px 10px;
+            background: var(--brand);
+            color: white;
+            padding: 4px 12px;
             border-radius: 12px;
             font-size: 0.65rem;
-            font-weight: 600;
+            font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.5px;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+        }
+        /* The one tier that's actually for sale gets the big, bold price --
+           it's the whole point of the card now that it's the only option. */
+        .pricing-card--featured .pricing-card__price {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-light);
+        }
+        .pricing-card--featured .pricing-card__price span {
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: var(--text-muted);
+        }
+        /* Name + price sit together as one quiet label row -- price is
+           information the plan needs, not the thing the card is selling,
+           so it's sized and colored down here rather than given the big
+           standalone numeral it used to have. */
+        .pricing-card__head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
         }
         .pricing-card__name {
-            font-size: 0.9rem;
+            font-size: 0.78rem;
             font-weight: 500;
             letter-spacing: 0.05em;
             text-transform: uppercase;
-            margin-bottom: 4px;
+            color: rgba(255, 255, 255, 0.75);
         }
         .pricing-card__price {
-            font-size: 2rem;
-            font-weight: 600;
-            margin-bottom: 4px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            white-space: nowrap;
         }
-        .pricing-card__price span { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; }
-        .pricing-card__features { margin: 16px 0; text-align: left; }
+        .pricing-card__price span { font-size: 0.68rem; font-weight: 400; }
+        /* The outcome line is the card's actual headline -- what a plan gets
+           you (bookings, revenue, room to grow), not what it costs. */
+        .pricing-card__outcome {
+            font-family: var(--font-accent);
+            font-size: 1.05rem;
+            font-weight: 400;
+            line-height: 1.35;
+            color: var(--text-light);
+            margin-bottom: 14px;
+        }
+        .pricing-card__features { margin: 0 0 16px; text-align: left; }
         .pricing-card__features li {
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 5px 0;
-            font-size: 0.8rem;
+            padding: 4px 0;
+            font-size: 0.78rem;
             color: var(--text-muted);
         }
         .pricing-card__features li::before {
             content: '✓';
-            color: var(--primary);
+            color: var(--brand);
             font-weight: bold;
             font-size: 0.7rem;
         }
@@ -417,143 +1306,349 @@
            CTA
         ============================================================ */
         .cta {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            background: linear-gradient(135deg, var(--brand) 0%, var(--brand-hover) 100%);
             text-align: center;
             padding: 60px 24px;
         }
         .cta__title {
-            font-size: clamp(1.25rem, 3vw, 1.75rem);
+            font-family: var(--font-accent);
+            font-size: clamp(1.69rem, 4.05vw, 2.37rem);
             font-weight: 400;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
+            letter-spacing: 0.02em;
+            line-height: 1.35;
+            text-transform: capitalize;
             margin-bottom: 10px;
+            transform: scaleY(1.2); /* David: "20% taller" -- was 1.17 */
+            transform-origin: bottom;
         }
         .cta__sub { margin-bottom: 24px; font-size: 0.9rem; font-weight: 300; opacity: 0.9; }
+        .cta .btn--white {
+            font-size: 1.15rem;
+            padding: 16px 36px;
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
+        }
+        .cta .btn--white:hover { transform: translateY(-2px); }
+        .cta__note {
+            margin-top: 16px;
+            font-size: 0.78rem;
+            opacity: 0.85;
+            letter-spacing: 0.02em;
+        }
 
         /* ============================================================
-           FOOTER
+           CTA COPYRIGHT LINE
+           David: "Delete the footer but add the copyright line to the
+           bottom of the CTA." Replaces the whole old footer (brand + link
+           row + copyright) with just this one line under the CTA button.
         ============================================================ */
-        footer {
-            background: var(--bg);
-            padding: 28px 24px;
-            text-align: center;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        .cta__copy {
+            margin-top: 28px;
+            font-size: 0.72rem;
+            color: rgba(255, 255, 255, 0.6);
+            font-weight: 300;
         }
-        footer p { font-size: 0.75rem; color: var(--text-muted); font-weight: 300; }
 
         /* ============================================================
-           MODAL
+           MODAL (shared keyframe -- .auth-modal / .modal-panel-light use it;
+           the old bespoke .modal / .modal-overlay / .modal__* wrapper
+           classes they replaced are gone now, not left as dead CSS)
         ============================================================ */
-        .modal-overlay {
-            display: none;
-            position: fixed; inset: 0;
-            background: rgba(0, 0, 0, 0.85);
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .modal-overlay.is-open { display: flex; }
-        .modal {
-            background: var(--surface);
-            border-radius: 12px;
-            max-width: 380px;
-            width: 100%;
-            animation: modalIn 0.3s ease;
-        }
         @keyframes modalIn {
             from { opacity: 0; transform: scale(0.96); }
             to   { opacity: 1; transform: scale(1); }
         }
-        .modal__header {
-            padding: 18px 20px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+        /* ============================================================
+           PREVIEW LOADER
+        ============================================================ */
+        .preview-loading {
             display: flex;
-            justify-content: space-between;
+            flex-direction: column;
             align-items: center;
-        }
-        .modal__title { font-size: 1.1rem; font-weight: 500; }
-        .modal__close {
-            background: none;
-            border: none;
-            color: var(--text-light);
-            cursor: pointer;
-            padding: 4px;
-            opacity: 0.5;
-            transition: opacity 0.3s;
-        }
-        .modal__close:hover { opacity: 1; }
-        .modal__body { padding: 20px; }
-        .form-group { margin-bottom: 14px; }
-        .form-group label { display: block; margin-bottom: 5px; font-size: 0.8rem; font-weight: 500; }
-        .form-group input {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 4px;
-            background: rgba(255, 255, 255, 0.05);
-            color: var(--text-light);
+            justify-content: center;
+            gap: 10px;
+            padding: 48px 20px;
+            color: rgba(26,26,26,0.7);
             font-size: 0.9rem;
-            transition: border-color 0.3s;
+            text-align: center;
         }
-        .form-group input:focus { outline: none; border-color: var(--primary); }
-        .form-group input::placeholder { color: rgba(255, 255, 255, 0.35); }
-        .form-submit {
-            width: 100%;
-            padding: 12px;
-            background: var(--primary);
-            border: none;
-            border-radius: 4px;
-            color: var(--text-light);
-            font-size: 0.85rem;
+        .preview-spinner {
+            width: 36px; height: 36px;
+            margin-bottom: 6px;
+            border: 3px solid rgba(0,0,0,0.1);
+            border-top-color: var(--brand);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #previewLoadingText {
+            font-weight: 500;
+            color: #1a1a1a;
+        }
+        #previewLoadingSub {
+            font-size: 0.78rem;
+            color: rgba(26,26,26,0.55);
+            max-width: 320px;
+        }
+        /* David 2026-10-27: "repeat this text in black inside the preview
+           window so it can be read while the preview is loading... much
+           more important than [the countdown sub-line], which should stay
+           small, under it." Sits between previewLoadingText and
+           previewLoadingSub in the DOM so it reads above the countdown and
+           clearly outweighs it (bigger, bolder, solid black vs. the
+           countdown's small muted gray). */
+        .preview-loading-highlight {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 380px;
+            margin-top: 2px;
+        }
+        .preview-loading-highlight p {
+            margin: 0;
+            font-size: 0.92rem;
+            font-weight: 500;
+            color: #1a1a1a;
+            line-height: 1.5;
+        }
+        .preview-loading-closer {
+            font-style: italic;
             font-weight: 600;
-            cursor: pointer;
-            transition: background 0.3s;
         }
-        .form-submit:hover { background: var(--primary-dark); }
+        .preview-error {
+            text-align: center;
+            padding: 32px 20px;
+            color: #ff6b6b;
+            font-size: 0.9rem;
+        }
+        .preview-error svg { margin: 0 auto 12px; }
+
+        /* ============================================================
+           STATIC PROPERTY PREVIEW -- the scrape flow renders straight
+           into StaticPropertyPreview.html/.css (fetched at preview time),
+           a standalone fragment using the real site's own classes. See
+           buildStaticPreview() / startStaticPreviewSlider() below. Its
+           "sign up" nudge (.spp-cta-strip) lives inside that fragment's
+           own CSS, not here.
+           ============================================================ */
 
         /* ============================================================
            MOBILE
         ============================================================ */
+        /* ============================================================
+           THEME LAB -- floating color/font playground (dev tool)
+        ============================================================ */
+        .theme-lab {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            z-index: 200;
+            font-family: var(--font-body);
+        }
+        .theme-lab__toggle {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(20, 20, 20, 0.92);
+            border: 1px solid var(--glass-border);
+            color: var(--text-light);
+            padding: 10px 16px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+        }
+        .theme-lab__toggle svg { width: 15px; height: 15px; stroke: var(--brand); fill: none; stroke-width: 1.6; }
+        .theme-lab__panel {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 10px);
+            width: 230px;
+            background: rgba(18, 18, 18, 0.97);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 16px;
+            backdrop-filter: blur(14px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        }
+        .theme-lab__title {
+            font-size: 0.66rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+        .theme-lab__row { margin-bottom: 12px; }
+        .theme-lab__row:last-of-type { margin-bottom: 14px; }
+        .theme-lab__row label {
+            display: block;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .theme-lab__row select {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--glass-border);
+            color: var(--text-light);
+            padding: 7px 8px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-family: inherit;
+        }
+        .theme-lab__swatch { display: flex; align-items: center; gap: 10px; }
+        .theme-lab__swatch input[type="color"] {
+            width: 32px; height: 32px;
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            background: none;
+            padding: 0;
+            cursor: pointer;
+        }
+        .theme-lab__swatch span { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+        .theme-lab__reset {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--glass-border);
+            color: var(--text-muted);
+            padding: 8px 0;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-family: inherit;
+            cursor: pointer;
+            transition: color 0.2s, border-color 0.2s;
+        }
+        .theme-lab__reset:hover { color: var(--text-light); border-color: rgba(255, 255, 255, 0.3); }
+
         @media (max-width: 540px) {
             .hero            { padding: 50px 18px; }
-            .hero__title     { font-size: 1.4rem; }
+            .hero__title     { font-size: 1.89rem; }
             .hero__desc      { font-size: 0.85rem; }
-            .hero__cta       { flex-direction: column; }
-            .hero__input-wrap { width: 100%; }
+            .hero__tagline   { font-size: 1.0925rem; }
             .btn             { width: 100%; text-align: center; }
             .section         { padding: 50px 18px; }
             .pricing-card--featured { transform: none; }
             .pricing-card--featured:hover { transform: none; }
+
+            /* Pricing isn't the point of this page -- keep the 3-up layout
+               even at phone width, but cut it down to name + price + button
+               so it doesn't dominate the scroll. */
+            .pricing-stack {
+                max-width: 280px;
+                min-height: 400px;
+            }
+            .pricing-card--peek { width: 80%; top: 16px; }
+            .pricing-card--peek-left { left: -8%; transform: rotate(-5deg); }
+            .pricing-card--peek-right { right: -8%; transform: rotate(5deg); }
+            .pricing-card { padding: 14px 8px; }
+            .pricing-card--featured { transform: none; }
+            .pricing-card__head {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 2px;
+                margin-bottom: 8px;
+            }
+            .pricing-card__name { font-size: 0.62rem; }
+            .pricing-card__price { font-size: 0.72rem; }
+            .pricing-card__features--peek { display: none; }
+            .pricing-card--peek::before { font-size: 0.55rem; padding: 2px 6px; top: -8px; }
+            .pricing-card--featured::before { font-size: 0.55rem; padding: 2px 6px; top: -8px; }
+            .pricing-card .btn { padding: 9px 4px; font-size: 0.68rem; }
         }
+
+        /* ============================================
+           MOBILE (<=480px): BODY COPY +25%
+           David, after checking the site on his phone: "All body copy needs
+           to be 25% larger at a mobile viewport." Scoped to actual
+           paragraph/description text -- NOT headings, titles, buttons,
+           prices, badges, or small-caps labels, which are sized and tuned
+           separately. Percentages are off each selector's own already-
+           mobile-active size (the 540px block above, where one exists).
+           ============================================ */
+        @media (max-width: 480px) {
+            .hero__desc { font-size: 1.0625rem; } /* 0.85rem * 1.25 -- kept for any other .hero__desc text; the visible intro line is the .hero__tagline span below, which this rule never reached */
+            .hero__tagline { font-size: 1.0925rem; } /* matches property-site/app body copy (.body-on-light/.body-on-dark) exactly */
+            .section-header__sub { font-size: 1.0625rem; } /* 0.85rem * 1.25 */
+            .showcase__text p { font-size: 1.125rem; } /* 0.9rem * 1.25 */
+            .moment-sub { font-size: 1.0625rem; } /* 0.85rem * 1.25 */
+            .cta__sub { font-size: 1.125rem; } /* 0.9rem * 1.25 */
+            .nav-share-subtitle { font-size: 1.125rem; } /* 0.9rem * 1.25 */
+            .pricing-card__features li { font-size: 0.975rem; } /* 0.78rem * 1.25 */
+            .pricing-card__features--peek li { font-size: 0.9rem; } /* 0.72rem * 1.25 */
+        }
+
+        /* ============================================
+           .pb-title -- shared title treatment (Initial Caps, 20% taller)
+           David: "the titles across the landing page and the app and the
+           property sites could share the same css class." The app's
+           index.css defines this identical class+values -- property
+           sites load that same stylesheet, so they share it directly;
+           this is the landing page's own copy since it's a separate
+           static document.
+           ============================================ */
+        .pb-title {
+            font-family: var(--font-accent);
+            font-weight: 400;
+            text-transform: capitalize;
+            transform: scaleY(1.2);
+            transform-origin: bottom;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* 2026-12-13 speed fix: smaller hero image on phones */
+        @media (max-width: 960px) { #heroBg { background-image: url('site/images/surfhousebaja-hero-960.webp') !important; } }
+        /* 2026-12-14: taller hero on desktop (800px, as intended) */
+        @media (min-width: 961px) { .hero { min-height: 800px; } }
     </style>
 </head>
 <body>
 
     <!-- NAV -->
     <nav class="nav">
-        <div class="nav__logo">
-            <span class="nav__icon">◈</span>
-            <span class="nav__brand">propbook.pro</span>
-        </div>
+        <a class="nav__logo" href="https://sidebooker.com">
+            <span class="nav__brand">@sidebooker</span>
+        </a>
         <div class="nav__links">
-            <a href="#login" class="nav__link">Sign in</a>
-            <a href="#signup" class="nav__link nav__cta">Sign up</a>
+            <button type="button" class="nav__share-btn" id="navShareBtn" aria-label="Share sidebooker.com">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                <span class="nav__share-label">Share</span>
+            </button>
+            <!-- Real Elfsight Website Translator -- same widget id/placement
+                 (between Share and Sign In) as propbook.dev's Layout.tsx. -->
+            <div class="elfsight-app-723b3461-972c-4953-af10-a9662ce4a71b" data-elfsight-app-lazy></div>
+            <!-- David: "change the sign up button to say sign in ... the
+                 nav should look the same and be the same as the nav on the
+                 app" -- the app's nav has one auth button (Sign In); this
+                 drops the separate Sign Up button and keeps a single one. -->
+            <button type="button" class="nav__link-btn nav__signin-btn" id="navSignInBtn">Sign in</button>
         </div>
     </nav>
 
     <!-- HERO -->
     <section class="hero">
-        <div class="hero__bg"></div>
+        <div class="hero__bg" id="heroBg" style="background-image:url('site/images/surfhousebaja-hero-1920.webp')">
+            <!-- David: commented out the crossfading photo slideshow in
+                 favor of a single static image here. The slides + JS
+                 rotator below are left in place (just unused) in case this
+                 needs to come back.
+            <div class="hero__bg-slide is-active" style="background-image:url('site/images/hero-1.jpg')"></div>
+            <div class="hero__bg-slide" style="background-image:url('site/images/hero-2.jpg')"></div>
+            <div class="hero__bg-slide" style="background-image:url('site/images/hero-3.jpg')"></div>
+            <div class="hero__bg-slide" style="background-image:url('site/images/hero-4.jpg')"></div>
+            <div class="hero__bg-slide" style="background-image:url('site/images/hero-5.jpg')"></div>
+            -->
+        </div>
         <div class="hero__content">
-            <h1 class="hero__title">Your Property Deserves Its Own Spotlight</h1>
-            <p class="hero__desc">
-                <span class="hero__tagline">Showcase your space without competing against thousands of other listings.</span><br>
-                Paste your Airbnb link, to see how your property looks with its very own standalone booking website.
-            </p>
+            <h1 class="hero__title">SideBooker</h1>
+            <h2 class="hero__desc hero__tagline">Take direct bookings on the side.</h2>
             <div class="hero__cta">
                 <div class="hero__input-wrap">
-                    <input type="text" class="hero__input" id="airbnbInput" placeholder="Paste your Airbnb URL" autocomplete="off" spellcheck="false">
+                    <input type="text" class="hero__input" id="airbnbInput" placeholder="Paste your Airbnb listing" autocomplete="off" spellcheck="false">
                     <span class="hero__icon" id="uploadIcon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -562,9 +1657,10 @@
                         </svg>
                     </span>
                 </div>
-                <a href="#signup" class="btn btn--primary">View it now</a>
+                <button class="btn" id="scrapeBtn" onclick="handleScrape()">See your site in 1 minute</button>
             </div>
-            <p class="hero__hint">Manually upload your property photo later to view it on its own website</p>
+            <p class="hero__stat">Build your brand and your guest relationships over time with a simple website of your own. Zero commission, and AI searches bring you customers.</p>
+            <h3 class="hero__closer">Keep your listing where it is. SideBooker adds your own booking site on the side.</h3>
         </div>
         <div class="hero__scroll">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
@@ -577,130 +1673,69 @@
     <section id="features" class="section section--dark">
         <div class="container">
             <div class="section-header">
-                <h2 class="section-header__title">Show up in AI searches and free yourself from platform constraints at the same time</h2>
+                <h2 class="section-header__title">Everything you need to grow direct bookings.</h2>
             </div>
-            <div class="features">
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg viewBox="0 0 24 24" stroke-width="2">
-                            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-                        </svg>
+            <div class="moments">
+                <hr class="moment-hr">
+                <article class="moment" data-n="1">
+                    <div class="moment-content">
+                        <div class="moment-top">
+                            <span class="moment-index">01</span>
+                            <span class="moment-icon"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" pathLength="100"/></svg></span>
+                            <span class="moment-kicker">Zero Commission</span>
+                        </div>
+                        <h3 class="moment-headline">Keep more of every booking.</h3>
+                        <p class="moment-sub">No commission on direct reservations, ever. The nightly rate is yours.</p>
                     </div>
-                    <h3 class="feature-card__title">No Airbnb Fees</h3>
-                    <p class="feature-card__text">Keep 100% of your booking revenue.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg viewBox="0 0 24 24" stroke-width="2">
-                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-                        </svg>
+                    <div class="moment-media" style="background-image:url('site/images/hero-1.jpg')"></div>
+                </article>
+                <article class="moment" data-n="2">
+                    <div class="moment-content">
+                        <div class="moment-top">
+                            <span class="moment-index">02</span>
+                            <span class="moment-icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" pathLength="100"/></svg></span>
+                            <span class="moment-kicker">Your Own Brand</span>
+                        </div>
+                        <h3 class="moment-headline">Your look, your story, your site.</h3>
+                        <p class="moment-sub">Your photos, colors and words on a site that feels like your place.</p>
                     </div>
-                    <h3 class="feature-card__title">Your Own Brand</h3>
-                    <p class="feature-card__text">Custom domain, colors, and logo.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg viewBox="0 0 24 24" stroke-width="2">
-                            <rect x="3" y="4" width="18" height="18" rx="2"/>
-                            <line x1="16" y1="2" x2="16" y2="6"/>
-                            <line x1="8" y1="2" x2="8" y2="6"/>
-                        </svg>
+                    <div class="moment-media" style="background-image:url('site/images/hero-2.jpg')"></div>
+                </article>
+                <article class="moment" data-n="3">
+                    <div class="moment-content">
+                        <div class="moment-top">
+                            <span class="moment-index">03</span>
+                            <span class="moment-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" pathLength="100"/><line x1="16" y1="2" x2="16" y2="6" pathLength="100"/><line x1="8" y1="2" x2="8" y2="6" pathLength="100"/></svg></span>
+                            <span class="moment-kicker">Your Audience</span>
+                        </div>
+                        <h3 class="moment-headline">Build a relationship with every guest.</h3>
+                        <p class="moment-sub">Guests book direct, so you know them, and they can come back to you. A simple calendar, email requests and Stripe payments keep it easy.</p>
                     </div>
-                    <h3 class="feature-card__title">Easy Management</h3>
-                    <p class="feature-card__text">Simple calendar and emailed booking requests.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg viewBox="0 0 24 24" stroke-width="2">
-                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                            <circle cx="9" cy="7" r="4"/>
-                        </svg>
+                    <div class="moment-media" style="background-image:url('site/images/hero-3.jpg')"></div>
+                </article>
+                <article class="moment" data-n="4">
+                    <div class="moment-content">
+                        <div class="moment-top">
+                            <span class="moment-index">04</span>
+                            <span class="moment-icon"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" pathLength="100"/><circle cx="9" cy="7" r="4" pathLength="100"/></svg></span>
+                            <span class="moment-kicker">Found By AI</span>
+                        </div>
+                        <h3 class="moment-headline">Show up where travelers search now.</h3>
+                        <p class="moment-sub">Every site is built to be read by Google and AI assistants, so new guests can find you.</p>
                     </div>
-                    <h3 class="feature-card__title">Guest Reviews</h3>
-                    <p class="feature-card__text">Build trust with verified reviews.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg viewBox="0 0 24 24" stroke-width="2">
-                            <rect x="1" y="4" width="22" height="16" rx="2"/>
-                            <line x1="1" y1="10" x2="23" y2="10"/>
-                        </svg>
-                    </div>
-                    <h3 class="feature-card__title">Secure Payments</h3>
-                    <p class="feature-card__text">Accept all major credit cards.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg viewBox="0 0 24 24" stroke-width="2">
-                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                        </svg>
-                    </div>
-                    <h3 class="feature-card__title">Direct Messaging</h3>
-                    <p class="feature-card__text">Your customer, your relationship.</p>
-                </div>
+                    <div class="moment-media" style="background-image:url('site/images/hero-4.jpg')"></div>
+                </article>
             </div>
         </div>
     </section>
 
-    <!-- EXAMPLES -->
-    <!--
-        Phone-frame iframes keep their inline styles for the
-        scale/overflow/pointer-events controls — edit those directly here.
-    -->
-    <section class="examples">
-        <div class="examples__bg"></div>
-        <div class="examples__inner">
-            <div class="section-header">
-                <h2 class="section-header__title">See What Others Have Built</h2>
-                <p class="section-header__sub">Beautiful websites created with our template</p>
-            </div>
-            <div class="example-cards">
-
-                <div class="example-card">
-                    <a href="https://www.propbook.pro/props/surfhousebajaa6/" target="_blank" rel="noopener" class="example-card__link">
-                        <div class="phone-frame" style="overflow:hidden; position:relative; width:241px; height:433px; background:#1a1a2e; border-radius:8px;">
-                            <iframe
-                                src="https://www.propbook.pro/props/surfhousebajaa6/"
-                                loading="lazy"
-                                title="Surf House Baja"
-                                scrolling="no"
-                                style="position:absolute; top:0; left:0; width:383px; height:687px; border:none; pointer-events:none; display:block; overflow:hidden !important; transform:scale(0.63); transform-origin:top left;">
-                            </iframe>
-                        </div>
-                    </a>
-                    <a href="https://www.propbook.pro/props/surfhousebajaa6/" target="_blank" rel="noopener" class="example-card__view">View →</a>
-                </div>
-
-                <div class="example-card">
-                    <a href="https://www.propbook.pro/props/ravesnwortha1/" target="_blank" rel="noopener" class="example-card__link">
-                        <div class="phone-frame" style="overflow:hidden; position:relative; width:241px; height:433px; background:#1a1a2e; border-radius:8px;">
-                            <iframe
-                                src="https://www.propbook.pro/props/ravesnwortha1/"
-                                loading="lazy"
-                                title="Raven Snworth"
-                                scrolling="no"
-                                style="position:absolute; top:0; left:0; width:383px; height:687px; border:none; pointer-events:none; display:block; overflow:hidden !important; transform:scale(0.63); transform-origin:top left;">
-                            </iframe>
-                        </div>
-                    </a>
-                    <a href="https://www.propbook.pro/props/ravesnwortha1/" target="_blank" rel="noopener" class="example-card__view">View →</a>
-                </div>
-
-                <div class="example-card">
-                    <a href="https://www.propbook.pro/props/ipanemaa4/" target="_blank" rel="noopener" class="example-card__link">
-                        <div class="phone-frame" style="overflow:hidden; position:relative; width:241px; height:433px; background:#1a1a2e; border-radius:8px;">
-                            <iframe
-                                src="https://www.propbook.pro/props/ipanemaa4/"
-                                loading="lazy"
-                                title="Ipanema"
-                                scrolling="no"
-                                style="position:absolute; top:0; left:0; width:383px; height:687px; border:none; pointer-events:none; display:block; overflow:hidden !important; transform:scale(0.63); transform-origin:top left;">
-                            </iframe>
-                        </div>
-                    </a>
-                    <a href="https://www.propbook.pro/props/ipanemaa4/" target="_blank" rel="noopener" class="example-card__view">View →</a>
-                </div>
-
+    <!-- SHOWCASE PANEL 1: VIEW AN EXAMPLE SITE -->
+    <section class="showcase showcase--full showcase--baja-bg">
+        <div class="showcase__inner showcase__inner--full">
+            <div class="showcase__text showcase__text--centered showcase__text-overlay">
+                <h2 class="showcase__title">See a live site in action.</h2>
+                <p>Surf House Baja runs on SideBooker right now, with its own domain, booking calendar and brand.</p>
+                <a class="btn" href="https://sidebooker.com/props/surfhousebaja">View Live Example</a>
             </div>
         </div>
     </section>
@@ -709,39 +1744,49 @@
     <section class="section section--dark">
         <div class="container">
             <div class="section-header">
-                <h2 class="section-header__title">Simple Pricing</h2>
-                <p class="section-header__sub">Start free, upgrade when you're ready</p>
+                <h2 class="section-header__title">Simple pricing. More features on the way.</h2>
+                <p class="section-header__sub">Lock in the introductory rate now. The commission you save on a single booking can cover your whole year.</p>
             </div>
-            <div class="pricing-grid">
-                <div class="pricing-card">
-                    <h3 class="pricing-card__name">Starter</h3>
-                    <div class="pricing-card__price">$0<span>/mo</span></div>
-                    <ul class="pricing-card__features">
-                        <li>1 Property</li>
-                        <li>Basic Website</li>
-                        <li>Email Support</li>
+            <div class="pricing-stack">
+                <div class="pricing-card pricing-card--peek pricing-card--peek-left" aria-hidden="true">
+                    <div class="pricing-card__head">
+                        <h3 class="pricing-card__name">Growth</h3>
+                        <div class="pricing-card__price">$24.99<span>/mo</span></div>
+                    </div>
+                    <ul class="pricing-card__features pricing-card__features--peek">
+                        <li>Starter +, 2nd Website</li>
+                        <li>Own Domain</li>
+                        <li>Marketing</li>
+                        <li>Social</li>
                     </ul>
-                    <a href="#signup" class="btn btn--secondary btn--full">Get Started</a>
+                    <span class="btn btn--secondary btn--full" aria-disabled="true">Coming Soon</span>
                 </div>
-                <div class="pricing-card pricing-card--featured">
-                    <h3 class="pricing-card__name">Professional</h3>
-                    <div class="pricing-card__price">$29<span>/mo</span></div>
+                <div class="pricing-card pricing-card--featured" data-badge="Available Now">
+                    <div class="pricing-card__head">
+                        <h3 class="pricing-card__name">Starter</h3>
+                        <div class="pricing-card__price">$14.99<span>/mo</span></div>
+                    </div>
+                    <p class="pricing-card__outcome">Get your property online with its own hosted, SEO-ready site.</p>
                     <ul class="pricing-card__features">
-                        <li>5 Properties</li>
-                        <li>Custom Domain</li>
-                        <li>Priority Support</li>
+                        <li>1 Website</li>
+                        <li>Site Hosting</li>
+                        <li>AI SEO</li>
+                        <li>Analytics</li>
                     </ul>
-                    <a href="#signup" class="btn btn--primary btn--full">Get Started</a>
+                    <a href="https://sidebooker.com/app/" class="btn btn--full">Get Started</a>
                 </div>
-                <div class="pricing-card">
-                    <h3 class="pricing-card__name">Agency</h3>
-                    <div class="pricing-card__price">$99<span>/mo</span></div>
-                    <ul class="pricing-card__features">
-                        <li>Unlimited Properties</li>
-                        <li>White Label</li>
-                        <li>Dedicated Support</li>
+                <div class="pricing-card pricing-card--peek pricing-card--peek-right" aria-hidden="true">
+                    <div class="pricing-card__head">
+                        <h3 class="pricing-card__name">Spotlight</h3>
+                        <div class="pricing-card__price">$99.99<span>/mo</span></div>
+                    </div>
+                    <ul class="pricing-card__features pricing-card__features--peek">
+                        <li>Growth +, 3rd Website</li>
+                        <li>Influencer</li>
+                        <li>Advertising</li>
+                        <li>Videos</li>
                     </ul>
-                    <a href="#signup" class="btn btn--secondary btn--full">Contact Sales</a>
+                    <span class="btn btn--secondary btn--full" aria-disabled="true">Coming Soon</span>
                 </div>
             </div>
         </div>
@@ -750,85 +1795,906 @@
     <!-- CTA -->
     <section id="signup" class="cta">
         <div class="container">
-            <h2 class="cta__title">Ready to Get Started?</h2>
-            <p class="cta__sub">Join thousands of property owners earning more.</p>
-            <button class="btn btn--white" onclick="openModal()">Start Building for Free</button>
+            <h2 class="cta__title">Ready to take bookings on the side?</h2>
+            <p class="cta__sub">See your own site in about a minute.</p>
+            <a class="btn btn--white" href="https://sidebooker.com/app">Start Building Now</a>
+            <p class="cta__note">Starting at $14.99/month &middot; Zero commission &middot; Cancel anytime</p>
+            <p class="cta__copy">&copy; <span id="footerYear"></span> SideBooker. All rights reserved.</p>
         </div>
     </section>
 
-    <!-- FOOTER -->
-    <footer>
-        <p>&copy; 2026 propbook.pro</p>
-    </footer>
+    <footer></footer>
 
-    <!-- MODAL -->
-    <div class="modal-overlay" id="signupModal">
-        <div class="modal">
-            <div class="modal__header">
-                <h3 class="modal__title">Create Your Account</h3>
-                <button class="modal__close" onclick="closeModal()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"/>
-                        <line x1="6" y1="6" x2="18" y2="18"/>
-                    </svg>
-                </button>
+    <!-- THEME LAB -- a live color/font playground for trying out palettes
+         and typefaces on the real page, not a customer-facing feature.
+         Wired up in the script block below to set the same CSS variables
+         (--brand, --brand-hover, --font-accent, --font-body) every section
+         on the page already reads from. -->
+    <div class="theme-lab" id="themeLab">
+        <button class="theme-lab__toggle" id="themeLabToggle" type="button" aria-expanded="false" aria-controls="themeLabPanel">
+            <svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.4 0-1.1.9-2 2-2h2.4c2.6 0 4.6-2 4.6-4.6C22 6.1 17.5 2 12 2z"/></svg>
+            Customize
+        </button>
+        <div class="theme-lab__panel" id="themeLabPanel" hidden>
+            <div class="theme-lab__title">Try different colors &amp; fonts</div>
+            <div class="theme-lab__row">
+                <label for="themeLabColor">Accent color</label>
+                <div class="theme-lab__swatch">
+                    <input type="color" id="themeLabColor" value="#c355c0">
+                    <span id="themeLabColorValue">#C355C0</span>
+                </div>
             </div>
-            <div class="modal__body">
-                <form onsubmit="handleSignup(event)">
-                    <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" placeholder="you@example.com" required autocomplete="email">
-                    </div>
-                    <div class="form-group">
-                        <label>Password</label>
-                        <input type="password" placeholder="Create a password" required autocomplete="new-password" spellcheck="false">
-                    </div>
-                    <button type="submit" class="form-submit">Create Account</button>
-                </form>
+            <div class="theme-lab__row">
+                <label for="themeLabHeadingFont">Heading font</label>
+                <select id="themeLabHeadingFont">
+                    <option value="'Playfair Display', serif" selected>Playfair Display</option>
+                    <option value="'Fraunces', serif">Fraunces</option>
+                    <option value="'Cormorant Garamond', serif">Cormorant Garamond</option>
+                    <option value="'DM Serif Display', serif">DM Serif Display</option>
+                    <option value="'Libre Baskerville', serif">Libre Baskerville</option>
+                </select>
+            </div>
+            <div class="theme-lab__row">
+                <label for="themeLabBodyFont">Body font</label>
+                <select id="themeLabBodyFont">
+                    <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" selected>Inter</option>
+                    <option value="'Work Sans', sans-serif">Work Sans</option>
+                    <option value="'Space Grotesk', sans-serif">Space Grotesk</option>
+                    <option value="'DM Sans', sans-serif">DM Sans</option>
+                </select>
+            </div>
+            <button class="theme-lab__reset" id="themeLabReset" type="button">Reset to defaults</button>
+        </div>
+    </div>
+
+    <!-- ALL MODALS (moved before footer so they don't interfere with page layout) -->
+
+    <!-- REAL SIGN IN / SIGN UP -- top nav instance. Markup + classes ported
+         verbatim from propbook.dev's Login.tsx / Signup.tsx (see
+         initAuthModal() in the script below); the site preview's own nav
+         opens a second instance of this same markup (#spp-auth-modal). -->
+    <div class="auth-modal-backdrop" id="nav-auth-modal">
+        <div class="auth-modal">
+            <button type="button" class="popup-close" data-auth-close aria-label="Close">&times;</button>
+            <h1 data-auth-title>Sign in to your account</h1>
+            <p data-auth-subtext></p>
+            <form data-auth-form>
+                <p class="popup-error" data-auth-error style="display:none;"></p>
+                <input type="text" placeholder="Full name" class="field-dark" data-auth-fullname style="display:none;">
+                <input type="tel" placeholder="Phone number" class="field-dark" data-auth-phone style="display:none;">
+                <input type="email" required placeholder="Email address" class="field-dark" data-auth-email autocomplete="email">
+                <input type="password" required placeholder="Password" class="field-dark" data-auth-password autocomplete="current-password">
+                <button type="submit" class="btn" data-auth-submit>Sign in</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Top-nav Share/QR popup (Layout.tsx's real share popup, shares propbook.pro itself) -->
+    <div id="navShareOverlay" class="nav-share-overlay">
+        <div class="nav-share-modal">
+            <button type="button" class="popup-close" id="navShareClose" aria-label="Close">&times;</button>
+            <h2 class="nav-share-title">Share this link with your audience</h2>
+            <p class="nav-share-subtitle">Scan the QR code or share the link.</p>
+            <div class="nav-share-qr-wrap">
+                <img id="navShareQrImg" src="" alt="QR Code" width="160" height="160" class="nav-share-qr-img">
+            </div>
+            <div class="nav-share-url-box" id="navShareUrlBox"></div>
+            <p class="nav-share-copied" id="navShareCopied" style="display:none;">Link copied!</p>
+        </div>
+    </div>
+
+    <!-- SCRAPE PREVIEW MODAL -- reuses the same .modal-panel-light + floating
+         .popup-close system as propbook.dev's booking/review modals, since
+         this previews a real (light-themed) property site. -->
+    <div class="auth-modal-backdrop" id="previewModal">
+        <div class="modal-panel-light preview-modal-panel">
+            <button class="popup-close" onclick="closePreview()" aria-label="Close">&times;</button>
+            <h1 id="previewTitle">Your Preview</h1>
+            <div id="previewBody">
+                <!-- populated by JS: the real site content (clipped to
+                     1600px) followed by the 400px sign-up gate section -->
             </div>
         </div>
     </div>
 
     <script>
-        /* ============================================================
-           INPUT GLOW — toggles the upload icon glow when user types
-        ============================================================ */
-        const input = document.getElementById('airbnbInput');
-        const icon  = document.getElementById('uploadIcon');
-        input.addEventListener('input', function () {
-            icon.classList.toggle('hero__icon--glow', this.value.length > 0);
+        /* ── CONFIG ──
+           David asked for real sign in / sign up back on this marketing
+           page (nav + site preview), matching propbook.dev's own Login.tsx
+           / Signup.tsx exactly, plus owner-aware redirect after auth --
+           so this now talks to Supabase directly instead of only linking
+           to https://propbook.pro/app. SUPABASE_ANON_KEY is the public
+           anon key (same one already shipped in propbook.dev's own
+           client bundle) -- safe to expose here, it only works within
+           this project's Row Level Security policies. */
+        const SCRAPER_URL = 'https://airbnb-scraper-foj1.onrender.com';
+        // David 2026-10-27: "the scraper took 3 attempts to work... it
+        // likes to warm up first, can we ping it when the landing page is
+        // opened." SCRAPER_URL is a free-tier Render service, which spins
+        // its container down after a period of no requests -- the first
+        // real /scrape call after that has to wait for Render to cold-boot
+        // the whole container before it even starts the actual scrape,
+        // which is what read as "took 3 attempts." Firing a cheap GET at
+        // its /health route (scraper.py handles this before touching
+        // Selenium/Chrome at all) the moment this page loads means that
+        // boot has usually already happened by the time a visitor pastes a
+        // URL and hits Scrape. Fire-and-forget: failures are silently
+        // swallowed, this must never block or error the page itself.
+        fetch(`${SCRAPER_URL}/health`, { mode: 'no-cors' }).catch(() => {});
+        const SUPABASE_URL = 'https://jtzagpbdrqfifdisxipr.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_iRloVWfWXpACJSYNIhNz0Q_vRbFdCRJ';
+        // Points at the live app now that production is ready
+        // (previously a local-dev URL per David's earlier request).
+        const NEW_SIGNUP_REDIRECT = window.location.origin + '/app/';
+        const sb = (window.supabase && window.supabase.createClient)
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null;
+
+        /* Looks up whether this user already owns a property (by owner_id,
+           same lookup App.tsx itself does) so a returning owner lands on
+           their own site instead of the generic app shell. */
+        async function resolveOwnPropertyRedirect(userId) {
+            if (!sb || !userId) return null;
+            try {
+                const { data } = await sb.from('properties').select('slug').eq('owner_id', userId).limit(1).maybeSingle();
+                return (data && data.slug) ? `https://sidebooker.com/props/${data.slug}` : null;
+            } catch (err) {
+                console.error('[auth] property lookup failed', err);
+                return null;
+            }
+        }
+
+        /* Wires ONE real sign-in/sign-up modal instance -- shared by the
+           top nav's own Sign In/Sign Up buttons and the site preview's
+           nav, so both use the exact same markup, copy and Supabase calls
+           as propbook.dev's real Login.tsx / Signup.tsx. `root` is the
+           .auth-modal-backdrop element; its fields are found by
+           data-auth-* attribute rather than id, so this can be wired onto
+           more than one instance in the same document without id clashes. */
+        function initAuthModal(root, scrapedData) {
+            const els = {
+                close:    root.querySelector('[data-auth-close]'),
+                title:    root.querySelector('[data-auth-title]'),
+                subtext:  root.querySelector('[data-auth-subtext]'),
+                form:     root.querySelector('[data-auth-form]'),
+                error:    root.querySelector('[data-auth-error]'),
+                fullName: root.querySelector('[data-auth-fullname]'),
+                phone:    root.querySelector('[data-auth-phone]'),
+                email:    root.querySelector('[data-auth-email]'),
+                password: root.querySelector('[data-auth-password]'),
+                submit:   root.querySelector('[data-auth-submit]'),
+            };
+            let mode = 'login';
+
+            function setMode(next) {
+                mode = next;
+                const isSignup = mode === 'signup';
+                els.title.textContent = isSignup ? 'Create your account' : 'Sign in to your account';
+                els.subtext.textContent = '';
+                els.subtext.append(isSignup ? 'Already have an account? ' : 'Or create a ');
+                const link = document.createElement('button');
+                link.type = 'button';
+                link.className = 'popup-link';
+                link.textContent = isSignup ? 'Sign in' : 'new account';
+                link.addEventListener('click', () => setMode(isSignup ? 'login' : 'signup'));
+                els.subtext.append(link);
+                els.fullName.style.display = isSignup ? 'block' : 'none';
+                els.fullName.required = isSignup;
+                els.phone.style.display = isSignup ? 'block' : 'none';
+                els.phone.required = isSignup;
+                els.submit.textContent = isSignup ? 'Create account' : 'Sign in';
+                if (els.error) { els.error.style.display = 'none'; els.error.textContent = ''; }
+            }
+
+            function open(initialMode) {
+                setMode(initialMode || 'login');
+                els.form.reset();
+                root.classList.add('is-open');
+            }
+            function close() { root.classList.remove('is-open'); }
+
+            els.close.addEventListener('click', close);
+            root.addEventListener('click', (e) => { if (e.target === root) close(); });
+
+            els.form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (els.error) { els.error.style.display = 'none'; els.error.textContent = ''; }
+                if (!sb) {
+                    if (els.error) { els.error.textContent = 'Sign-in is temporarily unavailable.'; els.error.style.display = 'block'; }
+                    return;
+                }
+                els.submit.disabled = true;
+                const originalLabel = els.submit.textContent;
+                els.submit.textContent = mode === 'signup' ? 'Creating account…' : 'Signing in…';
+                try {
+                    if (mode === 'signup') {
+                        const { data, error } = await sb.auth.signUp({
+                            email: els.email.value,
+                            password: els.password.value,
+                            options: {
+                                emailRedirectTo: window.location.origin + '/auth/confirm',
+                                data: { full_name: els.fullName.value, phone_number: els.phone.value },
+                            },
+                        });
+                        if (error) throw error;
+                        if (data.user) {
+                            await sb.from('profiles').insert([{
+                                id: data.user.id,
+                                email: els.email.value,
+                                full_name: els.fullName.value,
+                                phone_number: els.phone.value,
+                                role: 'user',
+                            }]);
+                        }
+                        if (scrapedData) {
+                            try { sessionStorage.setItem('popup_scraped_data', JSON.stringify(scrapedData)); } catch {}
+                        }
+                        close();
+                        window.location.href = NEW_SIGNUP_REDIRECT;
+                    } else {
+                        const { data, error } = await sb.auth.signInWithPassword({
+                            email: els.email.value,
+                            password: els.password.value,
+                        });
+                        if (error) throw error;
+                        close();
+                        const ownSite = data.user ? await resolveOwnPropertyRedirect(data.user.id) : null;
+                        window.location.href = ownSite || NEW_SIGNUP_REDIRECT;
+                    }
+                } catch (err) {
+                    const msg = ((err && err.message) || '').toLowerCase();
+                    let friendly = mode === 'signup'
+                        ? 'Failed to create account. Please try again.'
+                        : 'Failed to sign in. Please check your credentials.';
+                    if (msg.includes('already registered') || msg.includes('already exists')) {
+                        friendly = 'An account with this email already exists. Please sign in instead.';
+                    } else if (mode === 'login' && (msg.includes('invalid') || msg.includes('credentials'))) {
+                        friendly = 'Invalid email or password. Please try again.';
+                    } else if (mode === 'login' && (msg.includes('not found') || msg.includes('no user'))) {
+                        friendly = 'No account found with this email. Please sign up first.';
+                    } else if (mode === 'signup' && msg.includes('email')) {
+                        friendly = 'Please enter a valid email address.';
+                    }
+                    if (els.error) { els.error.textContent = friendly; els.error.style.display = 'block'; }
+                    else alert(friendly);
+                } finally {
+                    els.submit.disabled = false;
+                    els.submit.textContent = originalLabel;
+                }
+            });
+
+            return { open, close, setMode };
+        }
+
+        /* ── HELPERS ── */
+        function escHtml(s) {
+            return String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        /* ── SCRAPE ── (hero input + the "Build your site with your Airbnb
+           data" panel's own input share this one flow; handleScrape(n)
+           picks input/button set #1 (hero) or #2 (panel) by suffix). */
+        const input     = document.getElementById('airbnbInput');
+        const icon      = document.getElementById('uploadIcon');
+        const scrapeBtn = document.getElementById('scrapeBtn');
+        const input2    = document.getElementById('airbnbInput2');
+        const scrapeBtn2 = document.getElementById('scrapeBtn2');
+
+        input.addEventListener('input', () => {
+            icon.classList.toggle('hero__icon--glow', input.value.length > 0);
         });
 
-        /* ============================================================
-           MODAL
-        ============================================================ */
-        function openModal() {
-            document.getElementById('signupModal').classList.add('is-open');
+        async function handleScrape(which) {
+            const activeInput = which === 2 ? input2 : input;
+            const activeBtn   = which === 2 ? scrapeBtn2 : scrapeBtn;
+            const url = activeInput.value.trim();
+            if (!url)                             { alert('Please paste an Airbnb URL first.'); return; }
+            if (!url.includes('airbnb.com'))      { alert('That doesn\'t look like an Airbnb URL.'); return; }
+
+            // Persist so propbook.pro can pick up after redirect
+            sessionStorage.setItem('pb_pending_airbnb_url', url);
+
+            activeBtn.disabled = true;
+            activeBtn.textContent = 'Scraping…';
+            openPreview();
+            showPreviewLoading();
+
+            try {
+                const res  = await fetch(`${SCRAPER_URL}/scrape?url=${encodeURIComponent(url)}`);
+                const json = await res.json();
+                if (!json.success) throw new Error(json.error || 'Scraping failed');
+                // Strip images[0] — it's the Airbnb placeholder tent-house image
+                const cleaned = { ...json.data, images: (json.data.images || []).slice(1) };
+                sessionStorage.setItem('pb_pending_scraped', JSON.stringify(cleaned));
+                await showTemplatePreview(cleaned);
+            } catch (err) {
+                showPreviewError(err.message || 'Could not reach the scraper. It may be waking up — please wait 60 seconds and try again.');
+            } finally {
+                activeBtn.disabled = false;
+                activeBtn.textContent = 'View it now';
+            }
+        }
+
+        /* ── STATIC PROPERTY PREVIEW ──
+           Renders the scraped listing into StaticPropertyPreview.html/.css
+           -- classes copied verbatim from propbook.dev's real, deployed
+           ImageGallery.tsx/PropertyDetails.tsx/PropertyAmenities.tsx/
+           LocationMap.tsx/ReviewsList.tsx output (see
+           StaticPropertyPreview.css) so this preview mirrors the real
+           published property page structure end to end: nav, image
+           slider, description, amenities + info dropdowns, a location
+           map, and the reviews section -- not just the hero. */
+        let previewSliderTimer = null;
+        let previewMapState = null; // { map, marker } for the current preview's location modal
+
+        const ICON_BED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2"/></svg>';
+        const ICON_BATH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1 2.6L7 8"/><path d="M6 12H4a2 2 0 0 0 0 4h16a2 2 0 0 0 0-4H10"/><line x1="4" y1="20" x2="20" y2="20"/><path d="M6 16v2"/><path d="M18 16v2"/></svg>';
+        const ICON_USERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+        const CHEVRON_DOWN_D = 'm6 9 6 6 6-6';
+        const CHEVRON_UP_D   = 'm18 15-6-6-6 6';
+        const lozenge = (icon, text) => `<span class="lozenge">${icon}${escHtml(text)}</span>`;
+
+        /* Same headline/description pre-processing GetSite.tsx's real
+           onboarding scrape flow uses right now (propbook.dev/src/
+           components/GetSite.tsx, "Scraped text helpers" section) -- ported
+           verbatim, word for word, so this preview is built exactly the
+           same way an actual property site is. David: "the headline is
+           5 words, the body copy is capped at 24 words." */
+        function extractFirst5Words(text) {
+            if (!text) return '';
+            return (text || '').replace(/\s+/g, ' ').trim().split(/\s+/).slice(0, 5).join(' ');
+        }
+        function extractFirst24Words(text) {
+            if (!text) return '';
+            const sentences = text.split(/(?<=[.!?])\s+/).filter(s => s.trim());
+            const result = [];
+            let wordCount = 0;
+            for (const sentence of sentences) {
+                const words = sentence.trim().split(/\s+/);
+                for (const word of words) {
+                    if (wordCount >= 24) break;
+                    result.push(word);
+                    wordCount++;
+                }
+                if (wordCount >= 24) break;
+            }
+            let truncated = result.join(' ');
+            if (wordCount >= 24 && !/[.!?]$/.test(truncated)) {
+                const lastPunct = Math.max(truncated.lastIndexOf('.'), truncated.lastIndexOf('!'), truncated.lastIndexOf('?'));
+                if (lastPunct > 0) truncated = truncated.slice(0, lastPunct + 1);
+            }
+            return truncated.trim();
+        }
+
+        /* David: server/CDN caching has repeatedly served a stale copy of
+           these two files even after a fresh upload+purge (the /site/
+           path gets a 7-day max-age from the server) -- `cache:'no-store'`
+           above only stops the BROWSER reusing its own copy, it can't stop
+           an edge cache serving a stale response for the exact same URL.
+           Bumping this string is what actually guarantees a fresh fetch:
+           it's a genuinely new URL every time these files change, so nothing
+           in the chain (browser or CDN) has anything cached for it yet. */
+        const PREVIEW_ASSET_VERSION = '2026-09-19-4';
+
+        async function buildStaticPreview(d) {
+            const [htmlRes, cssRes] = await Promise.all([
+                fetch(`site/preview/StaticPropertyPreview.html?v=${PREVIEW_ASSET_VERSION}`, { cache: 'no-store' }),
+                fetch(`site/preview/StaticPropertyPreview.css?v=${PREVIEW_ASSET_VERSION}`, { cache: 'no-store' }),
+            ]);
+            if (!htmlRes.ok || !cssRes.ok) throw new Error('Could not load the site preview template.');
+            let   html = await htmlRes.text();
+            const css  = await cssRes.text();
+
+            // A: nav brand handle capped at 12 characters.
+            const handle      = (d.title || 'yourproperty').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12);
+            const brand       = escHtml(`@${handle || 'yourproperty'}`);
+            // Same priority GetSite.tsx's real onboarding flow uses: the
+            // 5-word headline extracted from the description wins over the
+            // raw scraped title, since Airbnb's own "title" field is often
+            // generic or missing.
+            const headline    = extractFirst5Words(d.description || '');
+            const title       = escHtml(headline || d.title || 'Your Property');
+            const price       = d.price != null ? String(d.price).replace(/[^0-9.]/g, '') : '230';
+            const description = escHtml(extractFirst24Words(d.description || ''));
+            const location = escHtml(d.location || '');
+
+            // D: matches ImageGallery.tsx's real (non-editing) lozenge row
+            // exactly -- Beds / Bath / Persons, in that order, singular
+            // "Bath" -- with sensible preview-only defaults so a listing
+            // missing one of these scraped fields (common -- Airbnb often
+            // doesn't expose bedrooms/baths/guests to the scraper) still
+            // always shows all 3, instead of collapsing to just one.
+            const lozenges = [
+                lozenge(ICON_BED,   `${d.bedrooms || 1} Beds`),
+                lozenge(ICON_BATH,  `${d.baths || 1} Bath`),
+                lozenge(ICON_USERS, `${d.guests || 2} Persons`),
+            ].join('');
+
+            // Mirrors PropertyDetails.tsx's book-now-banner -- real ★★★★★
+            // glyphs are hardcoded there too; only the number + review count
+            // are data. Falls back to a plain tagline when the scraper
+            // couldn't find a rating (new/quiet listings often have none).
+            let bookNowStats;
+            if (d.rating != null) {
+                const ratingStr = Number(d.rating).toFixed(2);
+                const reviewsPart = d.reviews != null
+                    ? `<span>(${d.reviews} review${d.reviews === 1 ? '' : 's'})</span>` : '';
+                bookNowStats = `<div class="book-now-rating"><span>★★★★★</span><span>${escHtml(ratingStr)}</span>${reviewsPart}</div>`;
+            } else {
+                bookNowStats = `<div class="book-now-rating"><span style="color:rgba(255,255,255,0.7);font-size:0.75rem;">Direct booking, no platform fees</span></div>`;
+            }
+
+            html = html
+                .replaceAll('{{BRAND_HANDLE}}', brand)
+                .replaceAll('{{TITLE}}', title)
+                .replaceAll('{{PRICE}}', price)
+                .replaceAll('{{DESCRIPTION}}', description)
+                .replaceAll('{{LOZENGES_HTML}}', lozenges)
+                .replaceAll('{{LOCATION_TEXT}}', location)
+                .replaceAll('{{BOOK_NOW_STATS}}', bookNowStats);
+
+            const images = (d.images || []).filter(Boolean);
+            return { css, html, images, location: d.location || '', handle: handle || 'yourproperty' };
+        }
+
+        /* Mirrors ImageGallery.tsx's own slider exactly: a single <img>
+           whose src is swapped (the real component doesn't crossfade
+           either), a 2-second auto-advance, prev/next arrows, and
+           click-to-select thumbnails for images[1] and images[2] --
+           not the old crossfade-layer approach the previous template used. */
+        function startStaticPreviewSlider(container, images) {
+            if (previewSliderTimer) { clearInterval(previewSliderTimer); previewSliderTimer = null; }
+            if (!images.length) return;
+
+            const heroImg = container.querySelector('#spp-hero-img');
+            const thumbs  = container.querySelector('#spp-thumbs');
+            const arrows  = container.querySelector('#spp-arrows');
+            let current = 0;
+
+            function goTo(i) {
+                current = ((i % images.length) + images.length) % images.length;
+                heroImg.src = images[current];
+            }
+
+            thumbs.innerHTML = images.slice(1, 3).map((url, i) => `
+                <button type="button" class="relative h-48 md:h-[292px] w-full overflow-hidden focus:outline-none" data-index="${i + 1}">
+                    <img src="${escHtml(url)}" alt="Property view ${i + 2}" class="h-full w-full object-cover">
+                </button>`).join('');
+            thumbs.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => goTo(parseInt(btn.dataset.index, 10)));
+            });
+
+            if (images.length > 1) {
+                arrows.style.display = '';
+                container.querySelector('#spp-prev').addEventListener('click', () => goTo(current - 1));
+                container.querySelector('#spp-next').addEventListener('click', () => goTo(current + 1));
+                previewSliderTimer = setInterval(() => goTo(current + 1), 2000);
+            }
+
+            goTo(0);
+        }
+
+        /* Mirrors PropertyAmenities.tsx's CollapsibleSection: one section
+           open at a time (accordion), chevron swaps direction on toggle. */
+        function wireStaticPreviewDropdowns(container) {
+            const headers = container.querySelectorAll('.dropdown-header');
+            headers.forEach(header => {
+                header.addEventListener('click', () => {
+                    const body = container.querySelector('#' + header.dataset.target);
+                    const isOpen = body.classList.contains('is-open');
+                    headers.forEach(h => {
+                        container.querySelector('#' + h.dataset.target).classList.remove('is-open');
+                        const chev = h.querySelector('.spp-chevron path');
+                        if (chev) chev.setAttribute('d', CHEVRON_DOWN_D);
+                    });
+                    if (!isOpen) {
+                        body.classList.add('is-open');
+                        const chev = header.querySelector('.spp-chevron path');
+                        if (chev) chev.setAttribute('d', CHEVRON_UP_D);
+                    }
+                });
+            });
+        }
+
+        /* Lazy-loads Leaflet (only needed if a visitor actually opens the
+           location modal) from cdnjs, once per page load. */
+        let leafletLoadPromise = null;
+        function ensureLeafletLoaded() {
+            if (window.L) return Promise.resolve();
+            if (leafletLoadPromise) return leafletLoadPromise;
+            leafletLoadPromise = new Promise((resolve, reject) => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+                document.head.appendChild(link);
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+                script.onload = () => resolve();
+                script.onerror = () => reject(new Error('Could not load the map.'));
+                document.head.appendChild(script);
+            });
+            return leafletLoadPromise;
+        }
+
+        /* Mirrors LocationMap.tsx's own address -> coordinates fallback:
+           it geocodes via OpenStreetMap/Nominatim (the exact same free,
+           no-key API the real component calls) whenever a property has
+           no saved lat/long yet -- which every fresh scrape preview is. */
+        const BAJA_DEFAULT_COORDS = [23.1631, -109.6834];
+        async function geocodeLocation(text) {
+            if (!text) return null;
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}&limit=1`);
+                const data = await res.json();
+                if (data && data[0]) return [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+            } catch { /* fall through to default */ }
+            return null;
+        }
+
+        function wireStaticPreviewLocationModal(container, location) {
+            const openBtn   = container.querySelector('#spp-view-location-btn');
+            const modal     = container.querySelector('#spp-map-modal');
+            const closeBtn  = container.querySelector('#spp-map-close');
+            const loadingEl = container.querySelector('#spp-map-loading');
+            const gmapsLink = container.querySelector('#spp-map-gmaps-link');
+            const canvas    = container.querySelector('#spp-map-canvas');
+
+            function closeModal() { modal.style.display = 'none'; }
+            closeBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+            openBtn.addEventListener('click', async () => {
+                modal.style.display = 'flex';
+                loadingEl.classList.remove('is-hidden');
+                try {
+                    await ensureLeafletLoaded();
+                    const coords = (await geocodeLocation(location)) || BAJA_DEFAULT_COORDS;
+                    gmapsLink.href = location
+                        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
+                        : `https://www.google.com/maps?q=${coords[0]},${coords[1]}`;
+                    // F: mirrors LocationMap.tsx's real MapUpdater exactly --
+                    // start zoomed way out (zoom 5, no animation), then after
+                    // a beat fly in to street level (zoom 16) over 4 seconds.
+                    if (!previewMapState) {
+                        const map = L.map(canvas).setView(coords, 5, { animate: false });
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                        }).addTo(map);
+                        const marker = L.marker(coords).addTo(map);
+                        previewMapState = { map, marker };
+                        setTimeout(() => { map.flyTo(coords, 16, { duration: 4.0 }); }, 1000);
+                    } else {
+                        previewMapState.map.setView(coords, 5, { animate: false });
+                        previewMapState.marker.setLatLng(coords);
+                        previewMapState.map.invalidateSize();
+                        setTimeout(() => { previewMapState.map.flyTo(coords, 16, { duration: 4.0 }); }, 1000);
+                    }
+                } catch (err) {
+                    loadingEl.textContent = 'Could not load the map.';
+                } finally {
+                    loadingEl.classList.add('is-hidden');
+                }
+            });
+        }
+
+        /* I: real Elfsight Website Translator -- David: it really is in
+           Layout.tsx (elfsight-app-723b3461-... div + this exact script),
+           between Share and Sign In. Loaded once per preview build. */
+        let elfsightLoaded = false;
+        function ensureElfsightLoaded() {
+            if (elfsightLoaded || document.querySelector('script[src="https://elfsightcdn.com/platform.js"]')) {
+                elfsightLoaded = true;
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = 'https://elfsightcdn.com/platform.js';
+            script.async = true;
+            document.head.appendChild(script);
+            elfsightLoaded = true;
+        }
+
+        /* E/I: nav Share / Sign In buttons + the auth and share popups they
+           open, plus loading the real Elfsight translator widget. */
+        function wireStaticPreviewNav(container, handle, location, scrapedData) {
+            ensureElfsightLoaded();
+
+            // Share popup (Layout.tsx's real cs-share-* markup/behavior)
+            const siteUrl = `https://sidebooker.com/props/${handle}`;
+            const shareBtn = container.querySelector('#spp-share-btn');
+            const shareOverlay = container.querySelector('#spp-share-overlay');
+            const shareClose = container.querySelector('#spp-share-close');
+            const shareQrImg = container.querySelector('#spp-share-qr-img');
+            const shareUrlBox = container.querySelector('#spp-share-url-box');
+            const shareCopied = container.querySelector('#spp-share-copied');
+            shareQrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(siteUrl)}`;
+            shareUrlBox.textContent = siteUrl.replace(/^https?:\/\//, '');
+            shareBtn.addEventListener('click', () => { shareOverlay.style.display = 'flex'; });
+            shareClose.addEventListener('click', () => { shareOverlay.style.display = 'none'; });
+            shareOverlay.addEventListener('click', (e) => { if (e.target === shareOverlay) shareOverlay.style.display = 'none'; });
+            shareUrlBox.addEventListener('click', () => {
+                try { navigator.clipboard?.writeText(siteUrl).catch(() => {}); } catch {}
+                shareCopied.style.display = 'block';
+                setTimeout(() => { shareCopied.style.display = 'none'; }, 2000);
+            });
+
+            // Real Sign In / Sign Up (Login.tsx / Signup.tsx, same
+            // initAuthModal() the top nav uses -- David: "make sure the
+            // sign in panel is the same sign in panel from
+            // the propbook.dev app... currently there is a
+            // different panel, with different styling ... we don't like
+            // that." This was the GuestAuthModal.tsx-styled panel; now
+            // it's the real one, wired to real Supabase auth + the same
+            // owner-aware redirect as the top nav's instance.
+            const spPreviewAuth = initAuthModal(container.querySelector('#spp-auth-modal'), scrapedData);
+            container.querySelector('#spp-signin-btn').addEventListener('click', () => spPreviewAuth.open('login'));
+            container.querySelectorAll('[data-auth-trigger="signup"]').forEach(btn => {
+                btn.addEventListener('click', () => spPreviewAuth.open('signup'));
+            });
+        }
+
+        async function showTemplatePreview(d) {
+            try {
+                const { css, html, images, location, handle } = await buildStaticPreview(d);
+                const previewBody = document.getElementById('previewBody');
+                document.getElementById('previewTitle').textContent = 'Your Preview';
+                const gate = `
+                    <div class="spp-preview-gate-solid">
+                        <h1>Sign up to view more of your site design</h1>
+                        <button type="button" class="btn" data-auth-trigger="signup">Sign up now</button>
+                    </div>`;
+                previewBody.innerHTML = `<style>${css}</style><div class="spp-preview-clip">${html}</div>${gate}`;
+                startStaticPreviewSlider(previewBody, images);
+                wireStaticPreviewDropdowns(previewBody);
+                wireStaticPreviewLocationModal(previewBody, location);
+                wireStaticPreviewNav(previewBody, handle, location, d);
+            } catch (err) {
+                showPreviewError(err.message || 'Could not build the preview.');
+            }
+        }
+
+        /* ── PREVIEW MODAL ── */
+    </script>
+    <script>
+        function openPreview() {
+            document.getElementById('previewModal').classList.add('is-open');
             document.body.style.overflow = 'hidden';
         }
-        function closeModal() {
-            document.getElementById('signupModal').classList.remove('is-open');
+        function closePreview() {
+            document.getElementById('previewModal').classList.remove('is-open');
             document.body.style.overflow = '';
+            document.getElementById('previewBody').innerHTML = '';
+            if (previewSliderTimer) { clearInterval(previewSliderTimer); previewSliderTimer = null; }
+            if (previewMapState) { previewMapState.map.remove(); previewMapState = null; }
         }
-        function handleSignup(e) {
-            e.preventDefault();
-            alert('Signup would connect to your property admin panel.');
-            closeModal();
-        }
-        document.getElementById('signupModal').addEventListener('click', function (e) {
-            if (e.target === this) closeModal();
+        document.getElementById('previewModal').addEventListener('click', e => {
+            if (e.target === document.getElementById('previewModal')) closePreview();
         });
 
-        /* ============================================================
-           SMOOTH SCROLL — all #anchor links
-        ============================================================ */
-        document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
-            anchor.addEventListener('click', function (e) {
-                e.preventDefault();
-                const target = document.querySelector(this.getAttribute('href'));
-                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        function showPreviewLoading() {
+            // David: "the scraper is not reliably working so add some
+            // progress feedback and text explaining it's gathering data
+            // and building the user's site." -- cycles through stages
+            // instead of one static "Fetching..." line the whole time, so
+            // it keeps reading as active progress even if one step (the
+            // scraper waking up) takes a while.
+            const stages = [
+                'Fetching your listing…',
+                'Gathering photos and details…',
+                'Building your site design…',
+                'Almost ready…'
+            ];
+            let stageIndex = 0;
+            let countdown = 60;
+            document.getElementById('previewTitle').textContent = 'Building preview…';
+            document.getElementById('previewBody').innerHTML = `
+                <div class="preview-loading">
+                    <div class="preview-spinner"></div>
+                    <span id="previewLoadingText">${stages[0]}</span>
+                    <div class="preview-loading-highlight">
+                        <p>Airbnb's market share grew by 5% last year whilst hosts revenues are falling. Fees have climbed from 3% to 15.5% -- and even stricter rules are on their way.</p>
+                        <p class="preview-loading-closer">Use Airbnb to find guests, then sign them up to your zero-fee booking site after their first stay.</p>
+                    </div>
+                    <span id="previewLoadingSub">Usually done in under a minute (<span id="previewCountdown">${countdown}s</span>) — we're gathering your listing's data and building your site.</span>
+                </div>`;
+            const stageTimer = setInterval(() => {
+                const el = document.getElementById('previewLoadingText');
+                if (!el) { clearInterval(stageTimer); return; }
+                stageIndex = Math.min(stageIndex + 1, stages.length - 1);
+                el.textContent = stages[stageIndex];
+            }, 15000);
+            const tick = () => {
+                const countdownSpan = document.getElementById('previewCountdown');
+                if (!countdownSpan) return;
+                countdown = Math.max(countdown - 1, 0);
+                countdownSpan.textContent = `${countdown}s`;
+                if (countdown > 0) setTimeout(tick, 1000);
+            };
+            setTimeout(tick, 1000);
+        }
+
+        function showPreviewError(msg) {
+            document.getElementById('previewTitle').textContent = 'Preview failed';
+            document.getElementById('previewBody').innerHTML = `
+                <div class="preview-error">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff6b6b" stroke-width="1.5">
+                        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    <p>${escHtml(msg)}</p>
+                </div>`;
+        }
+
+        /* ── SMOOTH SCROLL ── */
+        document.querySelectorAll('a[href^="#"]').forEach(a =>
+            a.addEventListener('click', e => {
+                const href = a.getAttribute('href');
+                if (href === '#!' || href === '#signup' || href === '#login') return;
+                const t = document.querySelector(href);
+                if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            })
+        );
+
+        /* ── BENEFIT MOMENTS: each point's text + photo slide in from
+           opposite sides as it scrolls into view, one at a time ── */
+        const momentEls = document.querySelectorAll('.moment');
+        if (momentEls.length) {
+            if ('IntersectionObserver' in window) {
+                const momentObserver = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) entry.target.classList.add('in-view');
+                    });
+                }, { threshold: 0.1, rootMargin: '0px 0px -10% 0px' });
+                momentEls.forEach(el => momentObserver.observe(el));
+            } else {
+                momentEls.forEach(el => el.classList.add('in-view'));
+            }
+        }
+
+        /* ── HERO BACKGROUND SLIDESHOW ──
+           Inert now that the slides are commented out above (David: use a
+           single static image instead) -- the length guard below already
+           makes this a no-op, left in place so the slideshow can be
+           restored later just by uncommenting the markup. */
+        (function () {
+            const slides = document.querySelectorAll('#heroBg .hero__bg-slide');
+            if (slides.length < 2) return;
+            let current = 0;
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (prefersReducedMotion) return; // leave the first slide static
+            setInterval(() => {
+                slides[current].classList.remove('is-active');
+                current = (current + 1) % slides.length;
+                slides[current].classList.add('is-active');
+            }, 6000);
+        })();
+
+        /* ── FOOTER YEAR ── */
+        const footerYearEl = document.getElementById('footerYear');
+        if (footerYearEl) footerYearEl.textContent = new Date().getFullYear();
+
+        /* ── THEME LAB: live color/font playground ──
+           Sets the same CSS variables every section already reads from
+           (--brand, --brand-hover, --font-accent, --font-body), so a change
+           here shows up everywhere on the page at once -- nav, buttons,
+           icons, headlines, body copy. */
+        (function () {
+            const root = document.documentElement;
+            const toggle = document.getElementById('themeLabToggle');
+            const panel = document.getElementById('themeLabPanel');
+            const colorInput = document.getElementById('themeLabColor');
+            const colorValue = document.getElementById('themeLabColorValue');
+            const headingFont = document.getElementById('themeLabHeadingFont');
+            const bodyFont = document.getElementById('themeLabBodyFont');
+            const resetBtn = document.getElementById('themeLabReset');
+            if (!toggle || !panel) return;
+
+            const DEFAULTS = {
+                brand: '#c355c0',
+                headingFont: "'Playfair Display', serif",
+                bodyFont: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+            };
+
+            toggle.addEventListener('click', () => {
+                const opening = panel.hidden;
+                panel.hidden = !opening;
+                toggle.setAttribute('aria-expanded', String(opening));
             });
-        });
+            document.addEventListener('click', (e) => {
+                if (!panel.hidden && !document.getElementById('themeLab').contains(e.target)) {
+                    panel.hidden = true;
+                    toggle.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            // Small hex -> HSL -> hex helpers so the hover shade stays a
+            // darker version of whatever accent color is picked, instead of
+            // going stale/mismatched like a fixed offset would.
+            function hexToHsl(hex) {
+                const r = parseInt(hex.slice(1, 3), 16) / 255;
+                const g = parseInt(hex.slice(3, 5), 16) / 255;
+                const b = parseInt(hex.slice(5, 7), 16) / 255;
+                const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                let h = 0, s = 0; const l = (max + min) / 2;
+                if (max !== min) {
+                    const d = max - min;
+                    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+                    else if (max === g) h = (b - r) / d + 2;
+                    else h = (r - g) / d + 4;
+                    h /= 6;
+                }
+                return [h * 360, s * 100, l * 100];
+            }
+            function hslToHex(h, s, l) {
+                s /= 100; l /= 100;
+                const k = n => (n + h / 30) % 12;
+                const a = s * Math.min(l, 1 - l);
+                const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+                const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+                return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
+            }
+            function darken(hex, amount) {
+                const [h, s, l] = hexToHsl(hex);
+                return hslToHex(h, s, Math.max(0, l - amount));
+            }
+
+            function applyBrand(hex) {
+                root.style.setProperty('--brand', hex);
+                root.style.setProperty('--brand-hover', darken(hex, 8));
+                colorValue.textContent = hex.toUpperCase();
+            }
+
+            colorInput.addEventListener('input', (e) => applyBrand(e.target.value));
+            headingFont.addEventListener('change', (e) => root.style.setProperty('--font-accent', e.target.value));
+            bodyFont.addEventListener('change', (e) => root.style.setProperty('--font-body', e.target.value));
+
+            resetBtn.addEventListener('click', () => {
+                root.style.removeProperty('--brand');
+                root.style.removeProperty('--brand-hover');
+                root.style.removeProperty('--font-accent');
+                root.style.removeProperty('--font-body');
+                colorInput.value = DEFAULTS.brand;
+                colorValue.textContent = DEFAULTS.brand.toUpperCase();
+                headingFont.value = DEFAULTS.headingFont;
+                bodyFont.value = DEFAULTS.bodyFont;
+            });
+        })();
+    </script>
+    <script>
+        /* ── TOP NAV: real Sign In / Sign Up + Share + Translate ──
+           David: "Add sign in sign up modals to the site like we have on
+           the app... also add the share and the translation elements to
+           the nav as well." Uses the same ensureElfsightLoaded() and
+           initAuthModal() defined above for the site preview's nav, so
+           this top-level instance behaves identically. */
+        ensureElfsightLoaded();
+
+        const navAuth = initAuthModal(document.getElementById('nav-auth-modal'));
+        document.getElementById('navSignInBtn').addEventListener('click', () => navAuth.open('login'));
+
+        (function wireNavShare() {
+            const overlay = document.getElementById('navShareOverlay');
+            const closeBtn = document.getElementById('navShareClose');
+            const urlBox = document.getElementById('navShareUrlBox');
+            const copiedMsg = document.getElementById('navShareCopied');
+            const qrImg = document.getElementById('navShareQrImg');
+            const siteUrl = 'https://sidebooker.com';
+            document.getElementById('navShareBtn').addEventListener('click', () => {
+                qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(siteUrl)}`;
+                urlBox.textContent = siteUrl.replace(/^https?:\/\//, '');
+                overlay.classList.add('is-open');
+            });
+            closeBtn.addEventListener('click', () => overlay.classList.remove('is-open'));
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('is-open'); });
+            urlBox.addEventListener('click', () => {
+                try { navigator.clipboard?.writeText(siteUrl).catch(() => {}); } catch {}
+                copiedMsg.style.display = 'block';
+                setTimeout(() => { copiedMsg.style.display = 'none'; }, 2000);
+            });
+        })();
     </script>
 </body>
 </html>

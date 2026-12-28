@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
     if (!property) throw new Error("Property not found");
     if (property.owner_id !== user.id) throw new Error("Not your property");
 
-    const siteUrl = `https://www.propbook.pro/props/${slug}`;
+    const siteUrl = `https://sidebooker.com/props/${slug}`;
 
     // Return deploy credentials — browser will build locally and upload to PHP endpoint
     return new Response(

@@ -26,13 +26,13 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 async function sendUnverifiedHostBookingEmail(to: string, hostName: string | null, propertyTitle: string, slug: string) {
   if (!RESEND_API_KEY || !to) return;
   const greeting = hostName?.trim() || "there";
-  const propertyUrl = `https://propbook.pro/props/${slug}`;
+  const propertyUrl = `https://sidebooker.com/props/${slug}`;
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
       body: JSON.stringify({
-        from: "PropBook.Pro <hello@updates.mollisondavid.com>",
+        from: "SideBooker <hello@updates.mollisondavid.com>",
         to: [to],
         subject: `IMPORTANT: Verify your account to receive this booking's payment`,
         html: `
