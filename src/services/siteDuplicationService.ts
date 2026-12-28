@@ -116,7 +116,8 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
     <meta name="twitter:image" content="{{OG_IMAGE}}" />
     <link rel="canonical" href="{{CANONICAL_URL}}" />
 {{NOINDEX}}{{GOOGLE_VERIFY}}
-    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1798156792321" />
+{{HERO_PRELOAD}}
+    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1798402855694" />
     <script>
     // Expose sidebar openers on window so static HTML buttons can call them
     window.__openGuestSidebar = function() {
@@ -135,7 +136,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1798156792321"></script>
+    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1798402855694"></script>
   </body>
 </html>`;
 
@@ -256,7 +257,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14p
     <!-- Step 1: sign up -->
     <form id="form" novalidate>
       <div style="display:flex;flex-direction:column;gap:16px">
-        <p class="muted" id="welcome" data-t="sub">Tell us who's staying and we'll show you the WiFi password.</p>
+        <p class="muted" id="welcome" data-t="sub">Verify the guest details to view the wifi password.</p>
         <label class="f"><span data-t="name">Guest's name</span>
           <input id="name" name="name" type="text" class="field-dark" autocomplete="name" required maxlength="120">
         </label>
@@ -287,14 +288,14 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14p
   var FN = "https://jtzagpbdrqfifdisxipr.supabase.co/functions/v1/wifi-signup";
   // -------------------------------------------------------------------------
 
-  var m = location.pathname.match(/\/props\/([^\/]+)\/wifi/i);
+  var m = location.pathname.match(/\\/props\\/([^\\/]+)\\/wifi/i);
   var slug = ((m && m[1]) || new URLSearchParams(location.search).get("slug") || "").toLowerCase();
   var lang = "en"; // other languages: the Elfsight translator in the top-right
   var info = null;
 
   var T = {
     en: {
-      badge: "Guest WiFi", welcomeTo: "Welcome to ", sub: "Tell us who's staying and we'll show you the WiFi password.",
+      badge: "Guest WiFi", welcomeTo: "Welcome to ", sub: "Verify the guest details to view the wifi password.",
       name: "Guest's name", email: "Guest's email",
       optin: "Send me occasional offers to book direct next time (better rates, no Airbnb fees). Unsubscribe any time.",
       cta: "Show WiFi password", wait: "One moment…",
@@ -345,7 +346,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14p
     if (d.brand_color && /^#[0-9a-f]{3,8}$/i.test(d.brand_color)) r.setProperty("--brand", d.brand_color);
     if (d.hero_image) $("bg").style.backgroundImage = 'url("' + d.hero_image.replace(/"/g, "%22") + '")';
     if (d.title) document.title = d.title + " · WiFi";
-    if (d.site_url) { $("direct").href = d.site_url.replace(/\/?$/, "/"); $("direct").hidden = false; }
+    if (d.site_url) { $("direct").href = d.site_url.replace(/\\/?$/, "/"); $("direct").hidden = false; }
     render();
   }
 
@@ -354,7 +355,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14p
     return fetch("/props/" + encodeURIComponent(slug) + "/", { cache: "no-store" })
       .then(function (r) { return r.ok ? r.text() : ""; })
       .then(function (html) {
-        var m2 = html.match(/window\.__PROPERTY_DATA__\s*=\s*(\{[\s\S]*?\});\s*<\/script>/);
+        var m2 = html.match(/window\\.__PROPERTY_DATA__\\s*=\\s*(\\{[\\s\\S]*?\\});\\s*<\\/script>/);
         if (!m2) return null;
         var d = JSON.parse(m2[1]);
         // David/Claude 2026-12-20: "opened a page without a background image."
@@ -391,7 +392,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14p
     var t = T[lang];
     var name = $("name").value.trim(), email = $("email").value.trim();
     if (!name) { showErr(t.eName); $("name").focus(); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showErr(t.eEmail); $("email").focus(); return; }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) { showErr(t.eEmail); $("email").focus(); return; }
     showErr("");
     var go = $("go"); go.disabled = true; go.textContent = t.wait;
     fetch(FN, {
@@ -522,6 +523,8 @@ export function generateSiteHtml(template: string, data: NewSiteData): string {
   html = html.replace(/\{\{DESCRIPTION\}\}/g, data.websiteDesc || s?.description || '');
   html = html.replace(/\{\{PROPERTY_INTRO\}\}/g, propertyIntro);
   html = html.replace(/\{\{HERO_IMAGE\}\}/g, heroImage);
+  // Preload the first image (also the hero video's poster) so the largest paint starts early.
+  html = html.replace(/\{\{HERO_PRELOAD\}\}/g, /^https?:\/\//.test(heroImage) ? `<link rel="preload" as="image" href="${heroImage.replace(/"/g, '%22')}" fetchpriority="high" />` : '');
 
   // SEO meta tags
   const siteUrl = `https://www.propbook.pro/props/${slug}`;
