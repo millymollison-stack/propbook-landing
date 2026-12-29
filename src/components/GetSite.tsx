@@ -352,6 +352,19 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
               sessionStorage.setItem('popup_property_headline', h);
             }
             if (parsed.description) setWebsiteDesc(extractFirst12Words(parsed.description));
+            // Carry the landing-page scrape into the /app preview (otherwise Home
+            // keeps showing the Surf House Baja template behind the popup).
+            if (onImported && parsed.title) {
+              const n = (userTyped || parsed.title || '').slice(0, 16);
+              onImported({
+                ...parsed,
+                title: n,
+                property_headline: extractFirst5Words(parsed.description || n),
+                description: extractFirst12Words(parsed.description || ''),
+                hero_image: parsed.images?.[0] || parsed.hero_image,
+                images: parsed.images,
+              });
+            }
           } catch { /* ignore corrupt JSON */ }
         }
 
