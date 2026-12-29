@@ -213,7 +213,7 @@ export function WifiGuestsPanel({ property }: { property: Property }) {
   return (
     <div style={{ paddingTop: 4 }}>
       <p style={{ fontSize: '0.8rem', color: '#6b7280', lineHeight: 1.5, margin: '0 0 16px' }}>
-        Capture your guests email addresses when they request wifi.
+        Email capture via WiFi login: guests who scan your WiFi QR code are asked for their name and email before the WiFi password is shown. Every guest who connects is added to your guest list below, ready to export for your own marketing.
       </p>
 
       <div className="sb-field-row">
