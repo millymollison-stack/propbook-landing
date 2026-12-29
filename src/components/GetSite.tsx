@@ -508,7 +508,9 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  const counterStyle = (left: number): React.CSSProperties => ({ margin: '4px 0 0', fontSize: '0.72rem', fontWeight: 400, letterSpacing: 0.2, color: left <= 3 ? '#f0b43c' : '#aaa' });
  // Confirmation that the scrape reached the page template behind the popup (App state), so the
  // Import box can be hidden and "Design your website" sits right above the colour picker.
- const scrapeLoaded = !!(scrapedProperty && ((scrapedProperty as any).title || (scrapedProperty as any).property_title) && (scrapedImages?.length ?? 0) > 0);
+ // (GetSite is not handed the page's scrapedProperty prop by App, so go by its own scrape state, which is
+ // the exact data pushed to the page through onImported.)
+ const scrapeLoaded = !isImporting && !!(scrapedData && (scrapedData as any).title && ((scrapedData as any).images?.length ?? 0) > 0);
  const HEADLINE_MAX = 40;
 const headlineCharsLeft = Math.max(0, HEADLINE_MAX - propertyHeadline.length);
 const nameCharsLeft = Math.max(0, 16 - websiteName.replace(/^@+/, '').length);
