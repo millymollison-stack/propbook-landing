@@ -106,6 +106,20 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
     }
   }, [externalScrapedImages]);
 
+  // After "Create draft" the user owns a new property: drop the scraped preview and
+  // reload so edits/uploads target the user's own property, not the template.
+  useEffect(() => {
+    const h = () => {
+      setScrapedProperty(null);
+      setScrapedImages([]);
+      sessionStorage.removeItem('home_scraped_property');
+      sessionStorage.removeItem('home_scraped_images');
+      setResetKey(k => k + 1);
+    };
+    window.addEventListener('property-created', h);
+    return () => window.removeEventListener('property-created', h);
+  }, []);
+
   useEffect(() => {
     const userIdAtStart = user?.id;
     let cancelled = false;

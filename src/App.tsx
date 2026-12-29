@@ -191,6 +191,11 @@ function AppContent() {
     // missed/dismissed quickly -- slide the admin sidebar open right away
     // rather than leaving the user staring at a page with nothing changed.
     setSidebarOpen(true);
+    // Home still shows the template property (and a stale scraped preview) after a
+    // draft is created, so uploads/address saves target a property the user doesn't
+    // own (403 "forbidden"). Tell Home to reload the user's new property.
+    sessionStorage.setItem('home_loaded_property_id', propertyId);
+    window.dispatchEvent(new CustomEvent('property-created', { detail: { propertyId } }));
   };
 
   // Once we learn the signed-in user already has a published property, stop
