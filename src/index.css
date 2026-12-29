@@ -7010,3 +7010,18 @@ textarea#specialRequests.sb-input-light { max-width: 400px !important; }
   min-width: 0;
   margin: 4px 0;
 }
+
+/* Inline review editing (ReviewsList.tsx) sits on a light card: same light-input recipe as the
+   Leave-a-Review modal, with the doubled class needed to beat the global white-text input rules. */
+.sb-input-light.sb-input-light.review-inline-edit,
+textarea.sb-input-light.sb-input-light.review-inline-edit,
+input.sb-input-light.sb-input-light.review-inline-edit {
+  background: #ffffff !important;
+  color: #000 !important;
+  -webkit-text-fill-color: #000 !important;
+  caret-color: #000;
+  max-width: 100% !important;
+  font-size: 0.95rem !important;
+  resize: vertical !important;
+}
+.sb-input-light.sb-input-light.review-inline-edit::placeholder { color: #9ca3af !important; -webkit-text-fill-color: #9ca3af !important; }

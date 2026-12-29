@@ -232,13 +232,13 @@ export default function ReviewsList({ showStars = true, isEditing = false, prope
                     type="text"
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                    className="sb-input-light review-inline-edit"
                     placeholder="Guest name"
                   />
                   <textarea
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                    className="sb-input-light review-inline-edit"
                     rows={3}
                     placeholder="Review text"
                   />
