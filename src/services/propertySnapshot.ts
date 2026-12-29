@@ -255,6 +255,13 @@ export function injectPropertyDataIntoHtml(html: string, snapshot: PropertyDataS
   out = out.replace(/\{\{(PAGE_TITLE|META_DESCRIPTION|OG_TITLE|OG_DESCRIPTION|OG_IMAGE|CANONICAL_URL)\}\}/g, (_m, k) => esc(values[k]));
   out = out.replace(/\{\{NOINDEX\}\}/g, noindexTag);
   out = out.replace(/\{\{GOOGLE_VERIFY\}\}/g, googleVerifyTag);
+  // Preload the first image (also the hero video's poster) so the largest paint starts early.
+  // Must be handled here too: republished sites are built by this function, not generateSiteHtml.
+  const heroSrc = (snapshot.images && snapshot.images[0]) || snapshot.hero_image || '';
+  const heroPreload = /^https?:\/\//.test(heroSrc)
+    ? `<link rel="preload" as="image" href="${heroSrc.replace(/"/g, '%22')}" fetchpriority="high" />`
+    : '';
+  out = out.replace(/\{\{HERO_PRELOAD\}\}/g, () => heroPreload);
 
   const dataScript = `<script>window.__PROPERTY_DATA__ = ${JSON.stringify(snapshot).replace(/</g, '\\u003c')};<\/script>`;
   // Inject before </head> so it executes before the React module loads.
