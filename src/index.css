@@ -1021,6 +1021,23 @@ body:has(main .reviews-section) .reviews-bg {
 }
 .review-form-submit:hover { background: var(--brand); filter: brightness(0.92); }
 
+/* David 2026-12-28: Create Review modal showed white-on-white text (also in edit mode).
+   Same family of bug as .field-dark / .denial-reason-input above: the global
+   input[type=...] / textarea rules (white text, translucent white background,
+   !important) outrank a single .sb-input-light class. Doubled class + modal scope
+   puts every field and label in this modal back to dark-on-white. */
+.modal-panel-light .sb-input-light.sb-input-light,
+.modal-panel-light textarea.sb-input-light.sb-input-light,
+.modal-panel-light input.sb-input-light.sb-input-light {
+  background: #ffffff !important;
+  color: #000 !important;
+  -webkit-text-fill-color: #000 !important;
+  caret-color: #000;
+}
+.modal-panel-light .sb-input-light.sb-input-light::placeholder { color: #9ca3af !important; -webkit-text-fill-color: #9ca3af !important; }
+.modal-panel-light .review-form-label.review-form-label { color: grey !important; }
+.modal-panel-light h2.hero-title-edit.review-modal-title { color: #111 !important; }
+
 /* ============================================
    BOOKING FORM
    ============================================ */
