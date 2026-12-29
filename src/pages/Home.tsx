@@ -103,6 +103,9 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
   useEffect(() => {
     if (externalScrapedImages && externalScrapedImages.length > 0) {
       setScrapedImages(externalScrapedImages);
+      // Amenities/Reviews backgrounds come from the scrape (photos 7 and 8), not the template's.
+      const bgs = externalScrapedImages.filter((i: any) => i.is_background).slice(0, 2);
+      if (bgs.length) setBackgroundImages(bgs as any);
     }
   }, [externalScrapedImages]);
 

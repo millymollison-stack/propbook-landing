@@ -410,7 +410,7 @@ function AppContent() {
         position: idx + 1,
         is_featured: idx === 0,
         is_main: idx === 0,
-        is_background: false,
+        is_background: idx === 6 || idx === 7 || (imported.images.length < 8 && idx >= imported.images.length - 2),
         created_at: new Date().toISOString(),
       })));
     }

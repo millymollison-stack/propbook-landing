@@ -124,14 +124,15 @@ Deno.serve(async (req: Request) => {
       // so they have to be there in the first place so a user can edit
       // them") — was the FIRST 2 (idx < 2), which also collided with the
       // hero/featured image (idx === 0) doubling as a background image.
-      const backgroundStartIdx = Math.max(0, images.length - 2);
+      // Scraped photo 7 -> Amenities background, 8 -> Reviews background; fewer than 8 -> last two.
+      const bgIdx = images.length >= 8 ? [6, 7] : [Math.max(0, images.length - 2), images.length - 1];
       const imageRecords = images.map((url: string, idx: number) => ({
         property_id: propertyRecord.id,
         url,
         position: idx + 1,
         is_featured: idx === 0,
         is_main: idx === 0,
-        is_background: idx >= backgroundStartIdx,
+        is_background: bgIdx.includes(idx),
       }));
       const { error: imagesError } = await supabase.from("property_images").insert(imageRecords);
       if (imagesError) console.warn(logPrefix, "[save-site-records] images insert warning:", imagesError.message);
