@@ -111,6 +111,7 @@ export interface PropertyDataSnapshot {
   brand_color: string | null;
   font_accent: string | null;
   property_details: string | null;
+  section_titles?: Record<string, string> | null;
   activities: string | null;
   local_area: string | null;
   getting_there: string | null;
@@ -205,6 +206,7 @@ export async function fetchPropertyDataSnapshot(propertyId: string): Promise<Pro
     brand_color: prop.brand_color ?? null,
     font_accent: prop.font_accent ?? null,
     property_details: prop.property_details ?? null,
+    section_titles: (prop as any).section_titles ?? null,
     activities: prop.activities ?? null,
     local_area: prop.local_area ?? null,
     getting_there: prop.getting_there ?? null,

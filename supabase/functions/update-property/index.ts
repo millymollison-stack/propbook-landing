@@ -17,6 +17,7 @@ interface PropertyUpdate {
   description?: string | null;
   property_intro?: string | null;
   property_details?: string | null;
+  section_titles?: Record<string, string> | null;
   activities?: string | null;
   local_area?: string | null;
   getting_there?: string | null;

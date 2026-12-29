@@ -7001,3 +7001,12 @@ textarea#specialRequests.sb-input-light { max-width: 400px !important; }
     font-size: 16px !important;
   }
 }
+
+/* Editable dropdown-section titles reuse .edit-title-input (same as the title over the
+   image slider); only the width differs since this input sits in a full-width header row. */
+.dropdown-header .edit-title-input.edit-section-title-input {
+  width: 100% !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 4px 0;
+}

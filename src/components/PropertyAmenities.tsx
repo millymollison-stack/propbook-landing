@@ -78,9 +78,14 @@ interface CollapsibleSectionProps {
   onUpdate?: (updates: Partial<Property>) => Promise<void>;
   trackDirty?: (updates: Partial<Property>) => void;
   fieldName?: keyof Property;
+  // Editable title (admin edit mode): current saved overrides + key for this section
+  titleKey?: string;
+  sectionTitles?: Record<string, string> | null;
+  onTitleChange?: (key: string, value: string) => void;
 }
 
-function CollapsibleSection({ title, content, isEditing, isOpen, onToggle, onHasChanges, trackDirty, fieldName }: CollapsibleSectionProps) {
+function CollapsibleSection({ title, content, isEditing, isOpen, onToggle, onHasChanges, trackDirty, fieldName, titleKey, sectionTitles, onTitleChange }: CollapsibleSectionProps) {
+  const shownTitle = (titleKey && sectionTitles?.[titleKey]) || title;
   const [editedContent, setEditedContent] = useState(content || '');
   const sectionRef = useRef<HTMLDivElement>(null);
 
@@ -92,6 +97,22 @@ function CollapsibleSection({ title, content, isEditing, isOpen, onToggle, onHas
 
   return (
     <div className="dropdown-section" ref={sectionRef}>
+      {isEditing && titleKey && onTitleChange ? (
+        <div className="dropdown-header" style={{ gap: 8, paddingRight: 12 }}>
+          {/* Same classes as the title input over the image slider (ImageGallery.tsx) */}
+          <input
+            type="text"
+            value={sectionTitles?.[titleKey] ?? title}
+            onChange={(e) => onTitleChange(titleKey, e.target.value)}
+            aria-label={`${title} section title`}
+            maxLength={40}
+            className="text-2xl md:text-3xl font-normal text-white focus:outline-none focus:ring-2 focus:ring-[var(--brand)] px-2 py-1 edit-title-input edit-section-title-input"
+          />
+          <button type="button" aria-label={isOpen ? 'Collapse section' : 'Expand section'} onClick={onToggle} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
+            {isOpen ? <ChevronUp className="h-5 w-5 text-white" /> : <ChevronDown className="h-5 w-5 text-white" />}
+          </button>
+        </div>
+      ) : (
       <button
         onClick={(e) => {
           // David: opening a dropdown "jumps to the middle" of the section
@@ -128,9 +149,10 @@ function CollapsibleSection({ title, content, isEditing, isOpen, onToggle, onHas
         }}
         className="dropdown-header"
       >
-        <h1 className="hero-title">{title}</h1>
+        <h1 className="hero-title">{shownTitle}</h1>
         {isOpen ? <ChevronUp className="h-5 w-5 text-white" /> : <ChevronDown className="h-5 w-5 text-white" />}
       </button>
+      )}
       
       {isOpen && (
         <div className="p-4">
@@ -167,6 +189,16 @@ function CollapsibleSection({ title, content, isEditing, isOpen, onToggle, onHas
 
 export function PropertyAmenities({ property, isEditing, onHasChanges, onUpdate, trackDirty }: PropertyAmenitiesProps) {
   const [openSection, setOpenSection] = useState<string | null>(null);
+  // Editable dropdown titles, stored on properties.section_titles (jsonb). Saved with the
+  // same dirty-tracking path as the section text.
+  const [sectionTitles, setSectionTitles] = useState<Record<string, string>>(((property as any).section_titles as Record<string, string>) || {});
+  useEffect(() => { setSectionTitles(((property as any).section_titles as Record<string, string>) || {}); }, [(property as any).section_titles]);
+  const handleTitleChange = (key: string, value: string) => {
+    const next = { ...sectionTitles, [key]: value };
+    setSectionTitles(next);
+    trackDirty?.({ section_titles: next } as any);
+    onHasChanges?.(true);
+  };
   const [isMapOpen, setIsMapOpen] = useState(false);
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -292,6 +324,9 @@ export function PropertyAmenities({ property, isEditing, onHasChanges, onUpdate,
             onUpdate={onUpdate}
             trackDirty={trackDirty}
             fieldName="property_details"
+            titleKey="property_details"
+            sectionTitles={sectionTitles}
+            onTitleChange={handleTitleChange}
           />
           <CollapsibleSection
             title="Activities"
@@ -304,6 +339,9 @@ export function PropertyAmenities({ property, isEditing, onHasChanges, onUpdate,
             onUpdate={onUpdate}
             trackDirty={trackDirty}
             fieldName="activities"
+            titleKey="activities"
+            sectionTitles={sectionTitles}
+            onTitleChange={handleTitleChange}
           />
           <CollapsibleSection
             title="Local Area"
@@ -316,6 +354,9 @@ export function PropertyAmenities({ property, isEditing, onHasChanges, onUpdate,
             onUpdate={onUpdate}
             trackDirty={trackDirty}
             fieldName="local_area"
+            titleKey="local_area"
+            sectionTitles={sectionTitles}
+            onTitleChange={handleTitleChange}
           />
           <CollapsibleSection
             title="Getting There"
@@ -328,6 +369,9 @@ export function PropertyAmenities({ property, isEditing, onHasChanges, onUpdate,
             onUpdate={onUpdate}
             trackDirty={trackDirty}
             fieldName="getting_there"
+            titleKey="getting_there"
+            sectionTitles={sectionTitles}
+            onTitleChange={handleTitleChange}
           />
         </div>
       </div>
