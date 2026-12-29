@@ -134,6 +134,9 @@ Deno.serve(async (req: Request) => {
         is_main: idx === 0,
         is_background: bgIdx.includes(idx),
       }));
+      // Re-saving a draft (upsert on owner_id) must replace, not duplicate, the scraped photos.
+      // (migrate-property used to wipe them afterwards, which hid this.)
+      await supabase.from("property_images").delete().eq("property_id", propertyRecord.id);
       const { error: imagesError } = await supabase.from("property_images").insert(imageRecords);
       if (imagesError) console.warn(logPrefix, "[save-site-records] images insert warning:", imagesError.message);
       else console.log(logPrefix, "[save-site-records] Images inserted:", images.length);
