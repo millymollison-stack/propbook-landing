@@ -1542,6 +1542,10 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
   const [bookingCardOpen, setBookingCardOpen] = useState(false);
   const [showCredentials, setShowCredentials] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
+  // David 2026-12-28: page-content sections (Property, Management, SEO) are always editable:
+  // the page previews changes as you type and the sidebar autosaves when you leave a field.
+  const baselineRef = useRef<string | null>(null);
+  const [autosaveError, setAutosaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [isAccessDenied, setIsAccessDenied] = useState(false);
 
@@ -2067,7 +2071,8 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
     } catch { alert('Failed to start checkout. Please try again.'); } finally { setCheckoutLoading(null); }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (opts?: { silent?: boolean }) => {
+    const silent = !!opts?.silent;
     setSaving(true);
     try {
       // Use property from state, fall back to sidebarPropertyDataRef if not yet loaded
@@ -2089,7 +2094,9 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
         }
         // Resolve name/slug from sessionStorage (source of truth for user-edited website name)
         const liveWebsiteName = sessionStorage.getItem('popup_website_name') || propFields.title || '';
-        const liveSlug = liveWebsiteName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
+        const typedSlug = liveWebsiteName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
+        // Autosave never changes the site's URL slug; only an explicit Done does.
+        const liveSlug = silent ? (property?.slug || sidebarPropertyDataRef.current?.slug || typedSlug) : typedSlug;
 
         const updateRes = await fetch(`${supabaseUrl}/functions/v1/update-property`, {
           method: 'POST',
@@ -2172,8 +2179,14 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
       // no redeploy needed when editing site name, headline, description, etc.
       // Use "Republish Site" only when deploying actual React code changes.
 
-      await loadData();
-    } catch (err) { console.error('Save failed', err); alert('Save failed: ' + (err instanceof Error ? err.message : err)); } finally { setIsEditing(false); setSaving(false); }
+      // Autosave (silent) keeps what the user is typing: no reload of the form, no exit from edit mode.
+      if (!silent) await loadData();
+      else baselineRef.current = JSON.stringify({ propFields, seoFields });
+    } catch (err) {
+      console.error('Save failed', err);
+      if (silent) setAutosaveError(err instanceof Error ? err.message : String(err));
+      else alert('Save failed: ' + (err instanceof Error ? err.message : err));
+    } finally { if (!silent) setIsEditing(false); setSaving(false); }
   };
 
   const handlePublishFromSidebar = async (verifiedSubscription = false) => {
@@ -2449,6 +2462,53 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
     setOpenSection(next);
     if (next === 'banking') loadConnectData();
     if (next === 'subscription') loadSubscriptionData();
+  };
+
+  // Live preview: broadcast page-content edits as they are typed (Home / CustomerSite merge them
+  // into their property state, which ImageGallery and LocationMap already render from).
+  useEffect(() => {
+    if (!canManageProperty || baselineRef.current === null) return;
+    const num = (v: string) => (v !== '' && !isNaN(parseFloat(v)) ? parseFloat(v) : null);
+    window.dispatchEvent(new CustomEvent('property-updated', { detail: {
+      title: propFields.title || undefined,
+      property_headline: propFields.property_headline || undefined,
+      address: propFields.address || null,
+      latitude: num(propFields.latitude),
+      longitude: num(propFields.longitude),
+      location_type: propFields.location_type,
+      price_per_night: num(propFields.price_per_night) ?? undefined,
+      bedrooms: num(propFields.bedrooms) ?? undefined,
+      beds: num(propFields.beds) ?? undefined,
+      bathrooms: num(propFields.baths) ?? undefined,
+      max_guests: num(propFields.max_guests) ?? undefined,
+    } }));
+  }, [propFields]);
+
+  // Page-content sections are always editable for people who can manage the property.
+  const contentEditing = canManageProperty ? true : isEditing;
+
+  // Autosave when focus leaves a field inside the sidebar's page-content sections.
+  const handleSectionBlur = () => {
+    if (!canManageProperty || saving || baselineRef.current === null) return;
+    if (JSON.stringify({ propFields, seoFields }) === baselineRef.current) return;
+    setAutosaveError(null);
+    handleSave({ silent: true });
+  };
+  // Toggles and other non-text changes never blur a field, so also save shortly after any change.
+  const handleSaveRef = useRef(handleSave);
+  handleSaveRef.current = handleSave;
+  useEffect(() => {
+    if (!canManageProperty || baselineRef.current === null) return;
+    if (JSON.stringify({ propFields, seoFields }) === baselineRef.current) return;
+    const t = setTimeout(() => {
+      if (baselineRef.current !== null && JSON.stringify({ propFields, seoFields }) !== baselineRef.current) {
+        handleSaveRef.current({ silent: true });
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [propFields, seoFields]);
+  const handleSectionFocus = () => {
+    if (baselineRef.current === null) baselineRef.current = JSON.stringify({ propFields, seoFields });
   };
 
   const navItems: { key: Section; label: string }[] = canManageProperty
@@ -2775,6 +2835,8 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
             </div>
           )}
 
+          {autosaveError && <p style={{ fontSize: '0.75rem', color: '#dc2626', margin: '4px 12px' }}>Autosave failed: {autosaveError}</p>}
+
           {/* Nav sections */}
           <div>
             {navItems.map(({ key, label }) => (
@@ -2789,13 +2851,13 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
                   {openSection === key ? <ChevronDown className="h-5 w-5 text-gray-400" /> : <ChevronRight className="h-5 w-5 text-gray-400" />}
                 </button>
                 {openSection === key && (
-                  <div className="sb-section-body">
-                    {key === 'property' && <PropertySection property={property ?? sidebarPropertyDataRef.current} imageCount={(property ?? sidebarPropertyDataRef.current)?.images?.length ?? propFields.bedrooms ? imageCount : 0} isEditing={isEditing} fields={propFields} onChange={setPropFields} />}
-                    {key === 'management' && <ManagementSection isEditing={isEditing} fields={propFields} onChange={setPropFields} effectivePlan={effectivePlan} />}
+                  <div className="sb-section-body" onFocusCapture={handleSectionFocus} onBlurCapture={handleSectionBlur}>
+                    {key === 'property' && <PropertySection property={property ?? sidebarPropertyDataRef.current} imageCount={(property ?? sidebarPropertyDataRef.current)?.images?.length ?? propFields.bedrooms ? imageCount : 0} isEditing={contentEditing} fields={propFields} onChange={setPropFields} />}
+                    {key === 'management' && <ManagementSection isEditing={contentEditing} fields={propFields} onChange={setPropFields} effectivePlan={effectivePlan} />}
                     {key === 'website' && <WebsiteSection serverIp={property?.server_ip ?? sidebarPropertyDataRef.current?.server_ip} siteUrl={property?.site_url ?? sidebarPropertyDataRef.current?.site_url} websiteName={property?.name ?? sidebarPropertyDataRef.current?.name ?? property?.title ?? sidebarPropertyDataRef.current?.title} propertySlug={property?.slug ?? sidebarPropertyDataRef.current?.slug} propertyId={property?.id ?? sidebarPropertyDataRef.current?.id} effectivePlan={effectivePlan} customDomain={property?.custom_domain ?? sidebarPropertyDataRef.current?.custom_domain} customDomainStatus={property?.custom_domain_status ?? sidebarPropertyDataRef.current?.custom_domain_status} customDomainError={property?.custom_domain_error ?? sidebarPropertyDataRef.current?.custom_domain_error} />}
                     {key === 'wifi' && <WifiGuestsPanel property={property ?? sidebarPropertyDataRef.current} />}
                     {key === 'walkthrough' && <WalkthroughPanel property={property ?? sidebarPropertyDataRef.current} effectivePlan={effectivePlan} />}
-                    {key === 'seo' && <SeoSection fields={seoFields} onChange={setSeoFields} images={property?.images ?? sidebarPropertyDataRef.current?.images} isEditing={isEditing} />}
+                    {key === 'seo' && <SeoSection fields={seoFields} onChange={setSeoFields} images={property?.images ?? sidebarPropertyDataRef.current?.images} isEditing={contentEditing} />}
                     {key === 'contact' && <ContactSection user={displayUser} isEditing={isEditing} fields={contactFields} onChange={setContactFields} userProperties={userProperties} activeProperty={activeProperty} showPropertySwitcher={showPropertySwitcher} setShowPropertySwitcher={setShowPropertySwitcher} handleSwitchProperty={handleSwitchProperty} />}
                     {key === 'banking' && <BankingSection connectData={connectData} connectLoading={connectLoading} connectOnboarding={connectOnboarding} payoutLoading={payoutLoading} payoutSuccess={payoutSuccess} onOnboard={handleConnectOnboard} onRequestPayout={handleRequestPayout} />}
                     {key === 'promotion' && <PromotionSection effectivePlan={effectivePlan} />}

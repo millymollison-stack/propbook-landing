@@ -109,6 +109,18 @@ export function Home({ isEditing: externalIsEditing, onHasChanges, registerSaveA
     }
   }, [externalScrapedImages]);
 
+  // Live preview from the sidebar: merge edits typed there into the page's property state.
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent).detail || {};
+      const clean = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
+      setProperty((p: any) => (p ? { ...p, ...clean } : p));
+      setScrapedProperty((p: any) => (p ? { ...p, ...clean } : p));
+    };
+    window.addEventListener('property-updated', h);
+    return () => window.removeEventListener('property-updated', h);
+  }, []);
+
   // After "Create draft" the user owns a new property: drop the scraped preview and
   // reload so edits/uploads target the user's own property, not the template.
   useEffect(() => {

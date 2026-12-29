@@ -151,6 +151,16 @@ export function CustomerSite({ onSiteNameChange, isEditing: externalIsEditing, r
 }) {
   const { slug } = useParams<{ slug: string }>();
   const [property, setProperty] = useState<Property | null>(null);
+  // Live preview from the sidebar (admin edits typed there show on the page immediately).
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent).detail || {};
+      const clean = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
+      setProperty(p => (p ? { ...p, ...clean } as Property : p));
+    };
+    window.addEventListener('property-updated', h);
+    return () => window.removeEventListener('property-updated', h);
+  }, []);
   const [images, setImages] = useState<PropertyImage[]>([]);
   const [backgroundImages, setBackgroundImages] = useState<PropertyImage[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
