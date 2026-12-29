@@ -2460,9 +2460,10 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
         ...(WALKTHROUGH_ENABLED ? [{ key: 'walkthrough' as Section, label: 'Walkthrough' }] : []),
         { key: 'seo', label: 'SEO' },
         { key: 'contact', label: 'Contact' },
-        { key: 'banking', label: 'Banking' },
         { key: 'promotion', label: 'Promotion' },
         { key: 'subscription', label: 'Subscription' },
+        // David 2026-12-28: payout/banking comes after the subscription is done.
+        { key: 'banking', label: 'Banking' },
       ]
     : [
         { key: 'contact', label: 'Contact' },
@@ -2536,6 +2537,9 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
   // collapse/expand, its title ("Launch Progress" vs "Website Live"), and
   // the Publish button's opacity below.
   const allLaunchItemsComplete = hasStripeAccount && hasWebsite && hasEmail && hasSubscription;
+  // David 2026-12-28: payout bank is the LAST launch step, after the subscription, and
+  // publishing does not require it -- so the Publish button looks ready without it.
+  const readyToPublish = hasWebsite && hasEmail && hasSubscription;
   // Auto-collapse the Launch Progress card once everything is done (and
   // re-open it if something that was complete becomes incomplete again,
   // e.g. a subscription lapses) -- the chevron below still lets the user
@@ -2752,7 +2756,7 @@ export function AdminSidebar({ isOpen, onClose, mockMode = false, onPropertyLoad
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 8,
-                    opacity: publishLoading ? 0.7 : (allLaunchItemsComplete ? 1 : 0.3),
+                    opacity: publishLoading ? 0.7 : (readyToPublish ? 1 : 0.3),
                     transition: 'opacity 0.2s ease',
                   }}
                 >
