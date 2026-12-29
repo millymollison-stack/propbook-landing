@@ -131,6 +131,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  const siteLimit = SITE_LIMIT_BY_PLAN[user?.stripe_subscription_plan || 'starter'] ?? 1;
  const atSiteLimit = ownedSiteCount !== null && ownedSiteCount >= siteLimit;
  const [brandColor, setBrandColor] = useState('#c355c0');
+ const [showImportAgain, setShowImportAgain] = useState(false);
  // Full unedited scraped description — independent from the 12-word description textarea
  const [propertyIntroFull, setPropertyIntroFull] = useState('');
 
@@ -301,7 +302,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  // Property headline: first sentence of description — set state directly, NOT via handlePropertyHeadlineChange
  // (handlePropertyHeadlineChange calls setWebsiteDesc which would overwrite the description field)
  const descText = scrapedProperty.property_intro || scrapedProperty.description || '';
- setPropertyHeadline(extractFirst5Words(descText));
+ setPropertyHeadline(extractFirst5Words(descText).slice(0, 40));
  sessionStorage.setItem('popup_property_headline', extractFirst5Words(descText));
  // Property description: first 3 sentences, max 12 words
  setWebsiteDesc(extractFirst12Words(descText));
@@ -347,7 +348,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
             if (parsed.title) {
               const resolvedTitle = (userTyped || parsed.title || '').slice(0, 16);
               setWebsiteName(resolvedTitle);
-              const h = extractFirst5Words(parsed.description || '');
+              const h = extractFirst5Words(parsed.description || '').slice(0, 40);
               setPropertyHeadline(h);
               sessionStorage.setItem('popup_property_headline', h);
             }
@@ -505,7 +506,12 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
 
  // Live "remaining" counters shown in small h6 text under each onboarding text box.
  const counterStyle = (left: number): React.CSSProperties => ({ margin: '4px 0 0', fontSize: '0.72rem', fontWeight: 400, letterSpacing: 0.2, color: left <= 3 ? '#f0b43c' : '#aaa' });
- const nameCharsLeft = Math.max(0, 16 - websiteName.replace(/^@+/, '').length);
+ // Confirmation that the scrape reached the page template behind the popup (App state), so the
+ // Import box can be hidden and "Design your website" sits right above the colour picker.
+ const scrapeLoaded = !!(scrapedProperty && ((scrapedProperty as any).title || (scrapedProperty as any).property_title) && (scrapedImages?.length ?? 0) > 0);
+ const HEADLINE_MAX = 40;
+const headlineCharsLeft = Math.max(0, HEADLINE_MAX - propertyHeadline.length);
+const nameCharsLeft = Math.max(0, 16 - websiteName.replace(/^@+/, '').length);
  const descWordsLeft = Math.max(0, 12 - (websiteDesc.trim() ? websiteDesc.trim().split(/\s+/).length : 0));
 
  const handleNameChange = (val: string) => {
@@ -535,8 +541,8 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  }, 500);
  };
  const handlePropertyHeadlineChange = (val: string) => {
- // No character limit - store the full property headline
- const cleaned = val.startsWith('@') ? val.slice(1) : val;
+ // David 2026-12-29: headline had no limit and a very long entry broke the layout.
+ const cleaned = (val.startsWith('@') ? val.slice(1) : val).slice(0, HEADLINE_MAX);
  setPropertyHeadline(cleaned);
  sessionStorage.setItem('popup_property_headline', cleaned);
  // Debounce real-time preview sync so typing in Property headline keeps the preview updated
@@ -1130,8 +1136,8 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
          <h1 style={{ marginBottom: 14 }}>
            Your Draft Site!
          </h1>
-         <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '0.9rem', marginBottom: 24, lineHeight: 1.5 }}>
-           Click the Edit button in the nav and enter text, descriptions and additional photos before subscribing and publishing.
+         <p style={{ marginBottom: 14 }}>
+           Click the Edit button in the nav to edit your text, descriptions and add additional photos before opening the sidebar on the right and subscribing then publishing your site.
          </p>
          <button
            onClick={() => { setShowWelcomeModal(false); if (onClose) onClose(); }}
@@ -1223,7 +1229,13 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  {/* Design */}
  <hr />
  <h1>Design your website</h1>
- <div className="popup-airbnb-section" style={{ paddingBottom: 0 }}>
+ {scrapeLoaded && !showImportAgain && (
+ <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 12px', margin: '8px 0 12px', background: 'rgba(80,180,100,0.15)', border: '1px solid rgba(80,180,100,0.4)', borderRadius: 8 }}>
+   <span style={{ color: '#9be3a8', fontSize: 'clamp(0.85rem, 1.5vw, 1rem)' }}>✓ Your listing is loaded into the page behind this window.</span>
+   <button type="button" onClick={() => setShowImportAgain(true)} style={{ flexShrink: 0, background: 'none', border: 'none', color: '#ccc', textDecoration: 'underline', cursor: 'pointer', fontSize: '0.8rem' }}>Import a different listing</button>
+ </div>
+ )}
+ <div className="popup-airbnb-section" style={{ paddingBottom: 0, display: scrapeLoaded && !showImportAgain ? 'none' : undefined }}>
  <div style={{ display: 'flex', gap: 0 }}>
  <button
  onClick={() => setDesignChoice('airbnb')}
@@ -1503,8 +1515,8 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  <input type="text" id="website-name" name="websiteName" placeholder="Website name (max 16 chars)" className="editmode field-dark" value={websiteName} onChange={e => handleNameChange(e.target.value)} style={{ maxWidth: 360 }} />
  <h6 style={counterStyle(nameCharsLeft)}>{nameCharsLeft} {nameCharsLeft === 1 ? 'character' : 'characters'} remaining</h6>
  <h4 style={{ marginTop: 16 }}>Property headline</h4>
- <input type="text" id="property-headline" name="propertyHeadline" placeholder="Property headline" className="editmode field-dark" value={propertyHeadline} onChange={e => handlePropertyHeadlineChange(e.target.value)} style={{ maxWidth: 360 }} />
- <h6 style={counterStyle(99)}>{propertyHeadline.length} characters</h6>
+ <input type="text" id="property-headline" name="propertyHeadline" placeholder="Property headline (max 40 chars)" maxLength={HEADLINE_MAX} className="editmode field-dark" value={propertyHeadline} onChange={e => handlePropertyHeadlineChange(e.target.value)} style={{ maxWidth: 360 }} />
+ <h6 style={counterStyle(headlineCharsLeft)}>{headlineCharsLeft} {headlineCharsLeft === 1 ? 'character' : 'characters'} remaining</h6>
  <h4 style={{ marginTop: 16 }}>Property description</h4>
  <textarea
  id="property-description"
