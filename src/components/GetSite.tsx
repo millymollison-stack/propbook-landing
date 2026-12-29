@@ -165,7 +165,6 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
 
  const [bookingsEmail, setBookingsEmail] = useState('');
  const [bankChoice, setBankChoice] = useState('');
- const [adminUpgrade, setAdminUpgrade] = useState(false);
  const [designChoice, setDesignChoice] = useState('airbnb');
  const [websiteName, setWebsiteName] = useState('');
  const [propertyHeadline, setPropertyHeadline] = useState('');
@@ -490,6 +489,12 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  }, [websiteName, onSiteNameChange]);
 
  // Sync name to header (immediate) and template (on change - real-time)
+
+ // Live "remaining" counters shown in small h6 text under each onboarding text box.
+ const counterStyle = (left: number): React.CSSProperties => ({ margin: '4px 0 0', fontSize: '0.72rem', fontWeight: 400, letterSpacing: 0.2, color: left <= 3 ? '#f0b43c' : '#aaa' });
+ const nameCharsLeft = Math.max(0, 16 - websiteName.replace(/^@+/, '').length);
+ const descWordsLeft = Math.max(0, 12 - (websiteDesc.trim() ? websiteDesc.trim().split(/\s+/).length : 0));
+
  const handleNameChange = (val: string) => {
  // Strip any leading @ so we never double it up when the sidebar prepends one
  const cleaned = val.startsWith('@') ? val.slice(1) : val;
@@ -1178,18 +1183,9 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
      previously rendered unconditionally and fell back to the literal string
      "account", showing "Signed in as account" to signed-out visitors. */}
  {user && (
- <label style={{ display: 'flex', flexDirection: 'column', gap: 6, cursor: 'pointer', padding: '10px 0' }}>
+ <div style={{ padding: '10px 0' }}>
    <span style={{ color: '#ccc', fontSize: 'clamp(0.85rem, 1.5vw, 1rem)' }}>Signed in as <strong style={{ background: 'rgba(80,180,100,0.2)', border: '1px solid rgba(80,180,100,0.4)', borderRadius: 6, padding: '2px 8px', color: '#6fdb8c', fontWeight: 700 }}>{user.full_name || user.email}</strong></span>
-   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0' }}>
-     <input
-       type="checkbox"
-       checked={adminUpgrade}
-       onChange={(e) => { e.stopPropagation(); setAdminUpgrade(e.target.checked); }}
-       style={{ width: 18, height: 18, cursor: 'pointer', flexShrink: 0, accentColor: brandColor }}
-     />
-     Switch to an Admin account
-   </div>
- </label>
+ </div>
  )}
  {/* David 2026-10-21: signed-out fallback for the block above -- previously this whole
      section just vanished with nothing in its place, and the only other feedback was
@@ -1492,8 +1488,10 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  <p style={{ fontSize: '0.9rem', color: '#ccc', margin: '0 0 12px 0' }}>Text from your Airbnb profile imports into the text boxes where it can be edited.</p>
  <h4>Website name <span style={{ color: '#e53e3e', fontWeight: 700 }}>(IMPORTANT)</span></h4>
  <input type="text" id="website-name" name="websiteName" placeholder="Website name (max 16 chars)" className="editmode field-dark" value={websiteName} onChange={e => handleNameChange(e.target.value)} style={{ maxWidth: 360 }} />
+ <h6 style={counterStyle(nameCharsLeft)}>{nameCharsLeft} {nameCharsLeft === 1 ? 'character' : 'characters'} remaining</h6>
  <h4 style={{ marginTop: 16 }}>Property headline</h4>
  <input type="text" id="property-headline" name="propertyHeadline" placeholder="Property headline" className="editmode field-dark" value={propertyHeadline} onChange={e => handlePropertyHeadlineChange(e.target.value)} style={{ maxWidth: 360 }} />
+ <h6 style={counterStyle(99)}>{propertyHeadline.length} characters</h6>
  <h4 style={{ marginTop: 16 }}>Property description</h4>
  <textarea
  id="property-description"
@@ -1504,6 +1502,7 @@ export function GetSite({ onComplete, onImported, onClose, scrapedProperty, scra
  onChange={e => handleDescChange(e.target.value)}
  onBlur={handleDescBlur}
  />
+ <h6 style={counterStyle(descWordsLeft)}>{descWordsLeft} {descWordsLeft === 1 ? 'word' : 'words'} remaining</h6>
  {propertyIntroFull && (
  <div style={{ marginTop: 8, width: '100%', maxWidth: '100%' }}>
  <h4 style={{ marginTop: 16 }}>Full description (unedited)</h4>
