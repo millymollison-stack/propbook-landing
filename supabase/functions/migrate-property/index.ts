@@ -164,19 +164,35 @@ Deno.serve(async (req: Request) => {
     if (updateError) throw new Error(`Failed to update target property: ${updateError.message}`);
 
     if (sourceImages && sourceImages.length > 0) {
-      console.log(logPrefix, `[migrate-property] Replacing ${sourceImages.length} images from ${sourceLabel}...`);
-      const newImageRows = sourceImages.map((img: any, i: number) => ({
-        property_id: targetPropertyId,
-        url: img.url,
-        caption: img.caption || null,
-        position: img.position ?? i,
-      }));
-      await supabase.from("property_images").delete().eq("property_id", targetPropertyId);
-      const { error: insertError } = await supabase.from("property_images").insert(newImageRows);
-      if (insertError) {
-        console.warn(logPrefix, `[migrate-property] ⚠️ Image insert failed: ${insertError.message}`);
+      // save-site-records already inserted this property's scraped images WITH their flags
+      // (main/featured/background). Replacing them here used to delete them and then fail the
+      // insert (the table has no `caption` column), leaving the draft with zero images.
+      const { count: existingCount } = await supabase
+        .from("property_images")
+        .select("id", { count: "exact", head: true })
+        .eq("property_id", targetPropertyId);
+      if (sourceLabel === "onboarding_data" && (existingCount || 0) > 0) {
+        console.log(logPrefix, `[migrate-property] ${existingCount} images already saved by save-site-records -- keeping them`);
       } else {
-        console.log(logPrefix, `[migrate-property] ✅ Copied ${newImageRows.length} images`);
+        console.log(logPrefix, `[migrate-property] Replacing ${sourceImages.length} images from ${sourceLabel}...`);
+        // Scraped photo 7 -> Amenities background, 8 -> Reviews background; fewer than 8 -> last two.
+        const n = sourceImages.length;
+        const bgIdx = n >= 8 ? [6, 7] : [Math.max(0, n - 2), n - 1];
+        const newImageRows = sourceImages.map((img: any, i: number) => ({
+          property_id: targetPropertyId,
+          url: img.url,
+          position: i + 1,
+          is_featured: i === 0,
+          is_main: i === 0,
+          is_background: bgIdx.includes(i),
+        }));
+        if ((existingCount || 0) > 0) await supabase.from("property_images").delete().eq("property_id", targetPropertyId);
+        const { error: insertError } = await supabase.from("property_images").insert(newImageRows);
+        if (insertError) {
+          console.warn(logPrefix, `[migrate-property] ⚠️ Image insert failed: ${insertError.message}`);
+        } else {
+          console.log(logPrefix, `[migrate-property] ✅ Copied ${newImageRows.length} images`);
+        }
       }
     } else {
       console.log(logPrefix, `[migrate-property] No onboarding images — preserving existing property_images (from save-site-records)`);
