@@ -1,3 +1,4 @@
+import { enrichScrapedListing } from '../services/scrapeEnrichment';
 import React, { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { TemplatePreview } from './TemplatePreview';
@@ -737,6 +738,9 @@ const nameCharsLeft = Math.max(0, 16 - websiteName.replace(/^@+/, '').length);
   if (data.images) {
     data.images = data.images.filter((img: string) => !BLOCKED_IMAGES.some(id => img.includes(id)));
   }
+  // The scraper rarely returns bedrooms/beds/baths/guests/price or a precise address: read them from the description text.
+  const enriched = enrichScrapedListing(data);
+  Object.assign(data, enriched);
   setScrapedData(data);
  // Geocode location if lat/lng are missing but we have a text location
  if (data.location && !data.lat && !data.lng) {
