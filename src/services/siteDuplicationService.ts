@@ -117,7 +117,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
     <link rel="canonical" href="{{CANONICAL_URL}}" />
 {{NOINDEX}}{{GOOGLE_VERIFY}}
 {{HERO_PRELOAD}}
-    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1798402855694" />
+    <link rel="stylesheet" href="//propbook.pro/dev/assets/index.css?v=1798601790878" />
     <script>
     // Expose sidebar openers on window so static HTML buttons can call them
     window.__openGuestSidebar = function() {
@@ -136,7 +136,7 @@ const SPA_TEMPLATE = `<!DOCTYPE html>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1798402855694"></script>
+    <script type="module" src="//propbook.pro/dev/assets/index.js?v=1798601790878"></script>
   </body>
 </html>`;
 
@@ -642,7 +642,9 @@ export async function createNewSiteRecords(data: NewSiteData): Promise<{
       throw new Error(`Property insert failed: ${result.error || res.statusText}`);
     }
     const { propertyId } = result;
-    return { propertyId, siteUrl: `https://sidebooker.com/props/${slug}`, slug };
+    // The server may have chosen a different slug if the requested one belongs to another owner.
+    const savedSlug = result.slug || slug;
+    return { propertyId, siteUrl: `https://sidebooker.com/props/${savedSlug}`, slug: savedSlug };
   } catch (err) {
     console.error(`[${publishAttemptId}] [createNewSiteRecords] Error:`, err);
     throw err;

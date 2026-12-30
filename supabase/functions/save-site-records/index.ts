@@ -42,7 +42,21 @@ Deno.serve(async (req: Request) => {
 
     console.log(logPrefix, '[save-site-records] title:', title, 'slug:', slug, 'refKeys:', Object.keys(ref));
 
-    const siteUrl = `https://sidebooker.com/props/${slug}`;
+    // Slugs are globally unique. If another owner already has this one, take the next free
+    // "-2", "-3"... instead of failing (the user saw "nothing happens" on Create draft site).
+    let finalSlug = slug;
+    {
+      const { data: taken } = await supabase.from("properties").select("owner_id").eq("slug", slug).maybeSingle();
+      if (taken && taken.owner_id !== userId) {
+        for (let n = 2; n <= 99; n++) {
+          const cand = `${slug}-${n}`;
+          const { data: t } = await supabase.from("properties").select("owner_id").eq("slug", cand).maybeSingle();
+          if (!t || t.owner_id === userId) { finalSlug = cand; break; }
+        }
+        console.log(logPrefix, '[save-site-records] slug taken by another owner, using', finalSlug);
+      }
+    }
+    const siteUrl = `https://sidebooker.com/props/${finalSlug}`;
 
     // Use upsert to handle the case where owner_id already has a property — update it
     // instead of failing with "duplicate key" error on the owner_id unique constraint.
@@ -53,8 +67,8 @@ Deno.serve(async (req: Request) => {
         title: title || "Untitled Property",
         property_title: propertyTitle || title || '',
         property_headline: propertyHeadline || null,
-        name: name || `@${slug}`,
-        slug,
+        name: name || `@${finalSlug}`,
+        slug: finalSlug,
         description: description || "",
         address: location || "",
         max_guests: maxGuests || 8,
@@ -208,7 +222,7 @@ Deno.serve(async (req: Request) => {
         property_name: title || "Untitled Property",
         property_headline: propertyHeadline || '',
         property_desc: description || "",
-        slug,
+        slug: finalSlug,
         hero_image: heroImage || "",
         images: images || [],
         bedrooms: bedrooms ? String(bedrooms) : null,
