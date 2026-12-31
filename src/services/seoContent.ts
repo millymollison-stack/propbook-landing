@@ -10,6 +10,7 @@
 import { supabase } from '../lib/supabase';
 import type { PropertyDataSnapshot } from './propertySnapshot';
 import { SITE_FAQS, type Faq } from './siteFaqs';
+import { currencySymbol } from '../lib/currency';
 
 // Surf House Baja: the template property and its live copy. New properties are
 // seeded with its text, which must not be published as their own.
@@ -109,7 +110,7 @@ function facts(s: PropertyDataSnapshot): string[] {
   const n = (v: number | null, one: string, many = `${one}s`) => (v ? `${v} ${v === 1 ? one : many}` : '');
   return [
     n(s.max_guests, 'guest'), n(s.bedrooms, 'bedroom'), n(s.beds, 'bed'), n(s.bathrooms, 'bathroom'),
-    s.price_per_night ? `From $${s.price_per_night} per night` : '',
+    s.price_per_night ? `From ${currencySymbol(s.currency)}${s.price_per_night} per night` : '',
   ].filter(Boolean);
 }
 
@@ -158,7 +159,7 @@ export function jsonLd(s: PropertyDataSnapshot, siteUrl: string): string {
     url: publicUrl(s, siteUrl),
     image: photos(s).length ? photos(s) : undefined,
     address: s.address || undefined,
-    priceRange: s.price_per_night ? `From $${s.price_per_night} per night` : undefined,
+    priceRange: s.price_per_night ? `From ${currencySymbol(s.currency)}${s.price_per_night} per night` : undefined,
     containsPlace: {
       '@type': 'Accommodation',
       numberOfBedrooms: s.bedrooms || undefined,
@@ -202,9 +203,9 @@ export function llmsTxt(s: PropertyDataSnapshot, siteUrl: string): string {
 export function faqs(s: PropertyDataSnapshot, siteUrl: string): Faq[] {
   const extra = s as PropertyDataSnapshot & { weekend_price?: number | string | null; cleaning_fee?: number | string | null };
   const price = s.price_per_night
-    ? `From $${s.price_per_night}`
-      + (extra.weekend_price ? `, or $${extra.weekend_price} at weekends` : '')
-      + (extra.cleaning_fee ? `, plus a $${extra.cleaning_fee} cleaning fee` : '')
+    ? `From ${currencySymbol(s.currency)}${s.price_per_night}`
+      + (extra.weekend_price ? `, or ${currencySymbol(s.currency)}${extra.weekend_price} at weekends` : '')
+      + (extra.cleaning_fee ? `, plus a ${currencySymbol(s.currency)}${extra.cleaning_fee} cleaning fee` : '')
       + '.'
     : '';
   const book: Faq = ['How do I book?', `Choose your dates at ${publicUrl(s, siteUrl)}`];
@@ -235,6 +236,8 @@ export function faqSection(s: PropertyDataSnapshot, siteUrl: string): string {
     '@type': 'FAQPage',
     mainEntity: qa.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
   };
-  return `<section class="pb-faq"><style>.pb-faq{position:relative;background:#000;color:#fff;padding:32px 16px 96px;line-height:1.6}.pb-faq>div{max-width:860px;margin:0 auto}.pb-faq h2{font-size:1.1rem;font-weight:400;margin:0 0 12px;color:rgba(255,255,255,.73)}.pb-faq details{border-bottom:1px solid rgba(255,255,255,.15);padding:10px 0}.pb-faq summary{cursor:pointer;font-size:1rem!important;font-weight:400}.pb-faq p{margin:8px 0 0;font-weight:400}</style><div><h2>Questions and answers</h2>${items}</div></section>`
+  return `<section class="pb-faq"><style>.pb-faq{position:relative;background:#000;color:#fff;padding:32px 16px 40px;line-height:1.6}.pb-faq>div{max-width:860px;margin:0 auto}.pb-faq h2{font-size:1.1rem;font-weight:400;margin:0 0 12px;color:rgba(255,255,255,.73)}.pb-faq details{border-bottom:1px solid rgba(255,255,255,.15);padding:10px 0}.pb-faq summary{cursor:pointer;font-size:1rem!important;font-weight:400}.pb-faq p{margin:8px 0 0;font-weight:400}</style><div><h2>Questions and answers</h2>${items}</div></section>`
+    // Copyright footer sits under the Q&A section (the app's own footer is hidden when this exists, see index.css).
+    + `<footer class="bg-gray-50 border-t"><div class="copyright-footer footer-pad-top"><p class="copyright-text">© ${new Date().getFullYear()} ${esc(s.name || '@sidebooker')}. All rights reserved.</p></div></footer>`
     + `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }

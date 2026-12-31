@@ -7028,3 +7028,7 @@ input.sb-input-light.sb-input-light.review-inline-edit {
   resize: vertical !important;
 }
 .sb-input-light.sb-input-light.review-inline-edit::placeholder { color: #9ca3af !important; -webkit-text-fill-color: #9ca3af !important; }
+
+/* Published property sites render the Questions and answers section (static HTML, .pb-faq) below the app;
+   the copyright footer lives under it instead, so hide the app's own copy there. */
+body:has(.pb-faq) #root footer .copyright-footer { display: none; }
