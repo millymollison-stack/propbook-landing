@@ -682,7 +682,7 @@ html {
    ============================================ */
 
 .footer-content { margin-bottom: 35px; }
-.copyright-footer { background: #f9fafb; max-width: 80rem; margin: 0 auto; height: 84px; } /* 2026-12-30 David: +4px */
+.copyright-footer { background: #f9fafb; max-width: 80rem; margin: 0 auto; height: 86px; } /* 2026-12-30 David: +4px, then +2px */
 /* David: "now that the booking banner is taller we need to raise the
    position of the copyright banner from the bottom of the page by 12px."
    Layout.tsx already conditionally applies this class to lift the
