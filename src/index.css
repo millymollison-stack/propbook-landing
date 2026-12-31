@@ -682,7 +682,7 @@ html {
    ============================================ */
 
 .footer-content { margin-bottom: 35px; }
-.copyright-footer { background: #f9fafb; max-width: 80rem; margin: 0 auto; height: 80px; }
+.copyright-footer { background: #f9fafb; max-width: 80rem; margin: 0 auto; height: 84px; } /* 2026-12-30 David: +4px */
 /* David: "now that the booking banner is taller we need to raise the
    position of the copyright banner from the bottom of the page by 12px."
    Layout.tsx already conditionally applies this class to lift the
@@ -7009,6 +7009,9 @@ textarea#specialRequests.sb-input-light { max-width: 400px !important; }
   flex: 1 1 auto;
   min-width: 0;
   margin: 4px 0;
+  /* Same size as the read-only dropdown title (.hero-title) so edit mode doesn't shrink it. */
+  font-size: calc(var(--title-font-size-base, clamp(1.49rem, 3.78vw, 2.16rem)) * var(--title-size-multiplier, 1)) !important;
+  line-height: var(--title-line-height, 1.35) !important;
 }
 
 /* Inline review editing (ReviewsList.tsx) sits on a light card: same light-input recipe as the
